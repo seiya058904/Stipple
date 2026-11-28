@@ -1,3 +1,7 @@
+<p align="center">
+  <a href="https://seiya058904.github.io/Stipple/"><img src="docs/readme-cover.svg" width="100%" alt="Stipple — a browser darkroom. Illustrated cover with a vermilion halftone sun on warm paper."></a>
+</p>
+
 <div align="center">
 
 # Stipple
@@ -19,6 +23,8 @@ Choose an ink, shape the grain, and watch the image move.
   <a href="https://seiya058904.github.io/Stipple/"><strong>▶ Open Stipple</strong></a>
   &nbsp;·&nbsp; <a href="#prints">Print library</a>
   &nbsp;·&nbsp; <a href="#workflow">How to use</a>
+  &nbsp;·&nbsp; <a href="#controls">Controls</a>
+  &nbsp;·&nbsp; <a href="#inside">Inside Stipple</a>
   &nbsp;·&nbsp; <a href="#run-locally">Run locally</a>
 </p>
 
@@ -49,6 +55,13 @@ Choose an ink, shape the grain, and watch the image move.
 </tr>
 </table>
 
+## 🖼️ One image, five interpretations
+
+<p align="center"><img src="stipple/sample-frame.webp" width="720" alt="The architectural source frame used for Stipple's sample"></p>
+<p align="center"><sub>The bundled architectural sample before processing. The print proofs above are derived from this same source.</sub></p>
+
+The library starts with a distinct visual process for each print. The controls are shared, so you can compare treatments without learning a different interface each time. Change the palette for a new direction, or keep the original inks as a starting point.
+
 <a id="prints"></a>
 ## 🎞️ Five ways to make a print
 
@@ -60,6 +73,17 @@ Choose an ink, shape the grain, and watch the image move.
 | Drypoint | Directional engraved strokes cross in the shadows and open into bare paper. |
 | Pocket LCD | Four olive tones on an ordered pixel grid, with a stepped 12 fps cadence. |
 
+### ✦ Tune the image
+
+| Control | What it changes | Range |
+| --- | --- | --- |
+| **Grain size** | The scale of the print texture | 1–16 px |
+| **Frame rate** | The cadence of the processed image | 6–30 fps |
+| **Contrast** | The separation between light and dark | 0.50–1.80 |
+| **Threshold** | Where the print shifts between tones | 0.20–0.80 |
+
+The defaults are part of each print. **Reset** returns the selected print to its starting values; edits are kept for the current session.
+
 <a id="workflow"></a>
 ## ✨ From screen to print
 
@@ -68,11 +92,54 @@ Choose an ink, shape the grain, and watch the image move.
 3. Open **Palette** to edit two to four colors or **Sample frame** to extract inks from the current frame. Switch on **Compare** and drag the divider to inspect the original. **Frame PNG** saves the processed frame at its source dimensions.
 4. **Export video** processes the full clip from the beginning and keeps the primary audio track. **Record video** captures the live camera preview with optional microphone audio. Use **Finish recording** to save or **Cancel** to discard.
 
-## 🎛️ Playback & export
+<a id="controls"></a>
+## ⌨️ A few useful controls
+
+| Action | Control |
+| --- | --- |
+| Play or pause | <kbd>Space</kbd> |
+| Toggle original / print comparison | <kbd>C</kbd> |
+| Step one output frame | <kbd>←</kbd> / <kbd>→</kbd> with the timeline focused |
+| Inspect the original | Turn on **Compare** and drag the divider |
+| Restore a print | **Reset** in the print controls |
+
+<a id="export"></a>
+## 📤 Keep what you make
+
+| Output | What it saves |
+| --- | --- |
+| **Frame PNG** | The processed current frame at source dimensions, even when comparison is visible |
+| **Export video** | The full processed clip from the beginning, with the primary audio track when supported |
+| **Record video** | The live camera preview, with optional microphone audio; finish to save or cancel to discard |
+
+> [!NOTE]
+> Camera and microphone access require permission and a secure context (HTTPS or a loopback address). Browser and device codec support affects video import and export.
+
+### Playback & export details
 
 Press **Space** for playback or **C** for comparison. With the timeline focused, the arrow keys move one output frame. Saving a PNG always captures the processed image at source dimensions, including when comparison is visible.
 
 The preview requires WebGL 2. File export uses WebCodecs and prefers H.264/AAC MP4, with a VP9/Opus or VP8/Opus WebM fallback. Decode and encode support depend on the browser and device. Compatible audio can be copied directly. Some sources require browser-native audio transcoding to preserve the timeline in the selected container. Video conversion runs in a dedicated worker on supported devices. The encoded file is assembled in memory, so the maximum practical clip length depends on available memory. Moving the tab to the background finishes a live recording.
+
+<a id="inside"></a>
+## ⚙️ Inside the darkroom
+
+The preview uses **WebGL 2** to render each treatment. Fixed Bayer, halftone and blue-noise patterns give the prints their structure without choosing a new random pattern on every frame. The palette sampler uses median-cut quantization; [Mediabunny](https://mediabunny.dev/) handles media conversion alongside browser media APIs.
+
+<details>
+<summary><strong>Source map &amp; development</strong></summary>
+
+| Path | Responsibility |
+| --- | --- |
+| [`stipple/main.js`](stipple/main.js) | Connects the interface, media and preview |
+| [`stipple/renderer.js`](stipple/renderer.js) | WebGL print rendering |
+| [`stipple/presets.js`](stipple/presets.js) | Print defaults, controls and palette extraction |
+| [`stipple/media.js`](stipple/media.js) | Media input and playback |
+| [`stipple/export.js`](stipple/export.js) · [`stipple/export-worker.js`](stipple/export-worker.js) | Video export and worker processing |
+| [`stipple/camera-recording.js`](stipple/camera-recording.js) | Camera recording |
+| [`stipple/index.html`](stipple/index.html) · [`stipple/style.css`](stipple/style.css) | Interface and styling |
+
+</details>
 
 <a id="run-locally"></a>
 ## 🛠️ Run locally

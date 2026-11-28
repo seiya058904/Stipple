@@ -1,0 +1,9 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 380" role="img" aria-labelledby="title desc">
+<title id="title">Stipple — a browser darkroom</title><desc id="desc">A typographic cover with warm paper, a vermilion sun and a halftone pattern.</desc>
+<defs><pattern id="dots" width="17" height="17" patternUnits="userSpaceOnUse"><circle cx="4" cy="4" r="2.4" fill="#df6a4a"/></pattern><clipPath id="disc"><circle cx="955" cy="190" r="126"/></clipPath></defs>
+<rect width="1200" height="380" fill="#ece4d4"/><rect x="18" y="18" width="1164" height="344" fill="none" stroke="#b7a995"/>
+<circle cx="955" cy="190" r="126" fill="#242636"/><g clip-path="url(#disc)"><path d="M800 235 Q955 75 1110 164 V340 H800Z" fill="#e87250"/><path d="M800 200 Q955 52 1110 130 V340 H800Z" fill="url(#dots)"/></g>
+<text x="74" y="88" fill="#a44f3b" font-family="Arial,sans-serif" font-size="14" letter-spacing="4">A BROWSER DARKROOM</text>
+<text x="68" y="220" fill="#25242a" font-family="Georgia,serif" font-size="138" letter-spacing="-5">Stipple</text>
+<path d="M75 255 H650" stroke="#9b8d7b"/><text x="75" y="293" fill="#514c49" font-family="Arial,sans-serif" font-size="15" letter-spacing="2">FIND THE GRAIN. MAKE IT MOVE.</text>
+<text x="75" y="326" fill="#7f7468" font-family="Arial,sans-serif" font-size="12" letter-spacing="2">VIDEO  /  IMAGE  /  LIVE CAMERA</text></svg>
