@@ -1,0 +1,124 @@
+<!doctype html>
+<html lang="en">
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+    <meta name="theme-color" content="#1b1b1a">
+    <meta name="description" content="A local darkroom for dithering videos, images, and live camera footage.">
+    <title>Stipple</title>
+    <link rel="preload" href="./instrument-serif.woff2" as="font" type="font/woff2" crossorigin>
+    <link rel="preload" href="./dm-sans.woff2" as="font" type="font/woff2" crossorigin>
+    <link rel="stylesheet" href="./style.css">
+    <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='6' fill='%23141412'/%3E%3Cpath d='M8 24h.01m7 0h.01m7 0h.01M12 16h.01m7 0h.01m7 0h.01M16 8h.01m7 0h.01' stroke='%23ff815e' stroke-width='4' stroke-linecap='round'/%3E%3C/svg%3E">
+    <script defer src="./stipple.js"></script>
+</head>
+<body>
+    <svg xmlns="http://www.w3.org/2000/svg" class="symbols" aria-hidden="true">
+        <symbol id="mark" viewBox="0 0 42 28"><g fill="currentColor" stroke="none"><circle cx="24.2" cy="22.9" r="2.1"/><circle cx="21.0" cy="20.6" r="2.1"/><circle cx="17.8" cy="22.9" r="2.1"/><circle cx="29.6" cy="22.8" r="1.8"/><circle cx="27.6" cy="18.3" r="1.8"/><circle cx="23.5" cy="15.7" r="1.8"/><circle cx="18.5" cy="15.7" r="1.8"/><circle cx="14.4" cy="18.3" r="1.8"/><circle cx="12.4" cy="22.8" r="1.8"/><circle cx="34.9" cy="22.7" r="1.5"/><circle cx="33.5" cy="17.8" r="1.5"/><circle cx="30.4" cy="13.7" r="1.5"/><circle cx="26.1" cy="10.9" r="1.5"/><circle cx="21.0" cy="10.0" r="1.5"/><circle cx="15.9" cy="10.9" r="1.5"/><circle cx="11.6" cy="13.7" r="1.5"/><circle cx="8.5" cy="17.8" r="1.5"/><circle cx="7.1" cy="22.7" r="1.5"/><circle cx="40.3" cy="22.7" r="1.2"/><circle cx="39.2" cy="17.5" r="1.2"/><circle cx="36.8" cy="12.9" r="1.2"/><circle cx="33.2" cy="9.0" r="1.2"/><circle cx="28.7" cy="6.3" r="1.2"/><circle cx="23.6" cy="4.9" r="1.2"/><circle cx="18.4" cy="4.9" r="1.2"/><circle cx="13.3" cy="6.3" r="1.2"/><circle cx="8.8" cy="9.0" r="1.2"/><circle cx="5.2" cy="12.9" r="1.2"/><circle cx="2.8" cy="17.5" r="1.2"/><circle cx="1.7" cy="22.7" r="1.2"/></g></symbol>
+        <symbol id="folder" viewBox="0 0 24 24"><path d="M3 6a2 2 0 0 1 2-2h4l3 3h7a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2Z"/></symbol>
+        <symbol id="camera-icon" viewBox="0 0 24 24"><path d="M4 7h4l2-3h4l2 3h4a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V9a2 2 0 0 1 2-2Z"/><circle cx="12" cy="13" r="3.5"/></symbol>
+        <symbol id="image" viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="16" rx="2"/><circle cx="8" cy="9" r="1"/><path d="m3 17 5-4 3 3 4-5 6 6"/></symbol>
+        <symbol id="download" viewBox="0 0 24 24"><path d="M12 3v12m-5-5 5 5 5-5M4 16v4h16v-4"/></symbol>
+        <symbol id="play-icon" viewBox="0 0 24 24"><path d="M8 5v14l11-7Z" fill="currentColor" stroke-linejoin="round"/></symbol>
+        <symbol id="pause" viewBox="0 0 24 24"><path d="M9 5v14m6-14v14" stroke-width="3"/></symbol>
+        <symbol id="audio-icon" viewBox="0 0 24 24"><path d="M11 5 6 9H3v6h3l5 4ZM15 9a4 4 0 0 1 0 6m3-9a8 8 0 0 1 0 12"/></symbol>
+        <symbol id="muted" viewBox="0 0 24 24"><path d="M11 5 6 9H3v6h3l5 4Zm5 4 5 6m0-6-5 6"/></symbol>
+        <symbol id="split-icon" viewBox="0 0 24 24"><path d="m3 12 6-6v12zm18 0-6-6v12z" fill="currentColor" stroke="none"/></symbol>
+        <symbol id="down" viewBox="0 0 24 24"><path d="m6 9 6 6 6-6"/></symbol>
+        <symbol id="close" viewBox="0 0 24 24"><path d="m6 6 12 12M18 6 6 18"/></symbol>
+        <symbol id="plus" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></symbol>
+        <symbol id="stop" viewBox="0 0 24 24"><rect x="6" y="6" width="12" height="12" rx="1" fill="currentColor"/></symbol>
+    </svg>
+    <header class="toolbar">
+        <div class="identity"><h1 class="brand"><svg class="logo" aria-hidden="true"><use href="#mark"/></svg>stipple</h1><span class="descriptor">Digital darkroom</span></div>
+        <div class="toolbar-group sources" role="group" aria-label="Source">
+            <button id="open" class="button" title="Open file"><svg aria-hidden="true"><use href="#folder"/></svg><span class="toolbar-label">Open file</span></button>
+            <button id="camera" class="button" aria-pressed="false"><svg aria-hidden="true"><use href="#camera-icon"/></svg><span id="camera-label">Camera</span></button>
+            <input id="file" type="file" accept="video/*,image/*,.mkv,.avi,.heic" hidden>
+        </div>
+        <div class="toolbar-group exports" role="group" aria-label="Export">
+            <button id="png" class="button" title="Frame PNG" disabled><svg aria-hidden="true"><use href="#image"/></svg><span class="toolbar-label">Frame PNG</span></button>
+            <button id="export" class="button primary" disabled><svg aria-hidden="true"><use href="#download"/></svg><span id="export-label">Export video</span><span id="export-compact" class="compact-export-label" aria-hidden="true">Export</span></button>
+        </div>
+    </header>
+    <main class="workspace">
+        <section class="monitor" aria-labelledby="preview-heading">
+            <div class="monitor-title">
+                <h2 id="preview-heading">Print preview</h2>
+                <label class="compare-switch" title="Compare original and print (C)">Compare<input id="compare" type="checkbox" role="switch" disabled><span aria-hidden="true"></span></label>
+            </div>
+            <div class="stage" id="stage">
+                <div id="media" class="media">
+                    <img id="poster" fetchpriority="high" src="./demo.webp" alt="" draggable="false">
+                    <canvas id="canvas" width="1" height="1" role="img" aria-label="Processed print preview" hidden></canvas>
+                    <div id="comparison" class="comparison" hidden>
+                        <span class="media-label original" aria-hidden="true">Original</span>
+                        <span class="media-label treated" aria-hidden="true">Print</span>
+                        <div class="split-line" aria-hidden="true"><span><svg><use href="#split-icon"/></svg></span></div>
+                        <input id="split" type="range" min="0" max="100" step="0.1" value="50" aria-label="Original and Stipple split position">
+                    </div>
+                    <div class="empty" id="empty">
+                        <p id="empty-caption">Drop a video or image</p>
+                        <div class="empty-actions"><button id="empty-open" class="button primary">Open file</button><button id="demo" class="button">Try sample</button></div>
+                    </div>
+                </div>
+                <p id="opening-status" class="opening-status" role="status"></p>
+                <div class="drag-cover" aria-hidden="true">Drop to open</div>
+                <p id="notice" class="notice" role="status"></p>
+            </div>
+            <div class="monitor-footer">
+                <p class="entry-privacy"><span class="status-dot"></span>Processed on this device</p>
+                <div id="transport" class="transport" hidden>
+                    <button id="play" title="Play / pause (Space)" class="button ghost icon-button" aria-label="Play"><svg aria-hidden="true"><use href="#play-icon"/></svg></button>
+                    <input id="seek" class="range" type="range" min="0" max="1" step="0.001" value="0" aria-label="Seek">
+                    <div class="timecode"><time id="elapsed">00:00</time><span>/</span><time id="duration">00:00</time></div>
+                    <button id="audio" class="button ghost icon-button" aria-label="Unmute"><svg aria-hidden="true"><use href="#muted"/></svg></button>
+                </div>
+                <div id="live" class="live" hidden><span class="live-dot"></span><span id="live-label">Camera live</span></div>
+                <div id="source-info" class="source-row" hidden><span id="filename" class="filename"></span><span id="dimensions"></span><span id="source-hint"><button id="hint-open" class="text-button">Replace</button></span><button id="clear" class="button ghost icon-button" aria-label="Remove source" title="Remove source"><svg aria-hidden="true"><use href="#close"/></svg></button></div>
+                <div id="export-progress" class="export-progress" hidden>
+                    <div class="progress-copy"><span id="export-status" role="status">Preparing export…</span><span id="percentage" aria-hidden="true"></span></div>
+                    <progress id="progress" max="1" aria-label="Export progress"></progress>
+                    <button id="cancel" class="button">Cancel</button>
+                </div>
+            </div>
+        </section>
+        <aside class="inspector" aria-label="Style settings">
+            <div class="panel-tabs" role="tablist" aria-label="Inspector">
+                <button id="library-tab" role="tab" aria-controls="library-panel" aria-selected="true">Print library</button>
+                <button id="controls-tab" role="tab" aria-controls="controls-panel" aria-selected="false" tabindex="-1">Controls</button>
+            </div>
+            <div class="inspector-scroll">
+                <section id="library-panel" aria-labelledby="presets-heading">
+                    <div class="section-title"><h2 id="presets-heading">Print library</h2>
+                        <div class="film-arrows" role="group" aria-label="Browse prints">
+                            <button id="prev-prints" class="button ghost icon-button" aria-label="Scroll prints left"><svg aria-hidden="true"><use href="#down"/></svg></button>
+                            <button id="next-prints" class="button ghost icon-button" aria-label="Scroll prints right"><svg aria-hidden="true"><use href="#down"/></svg></button>
+                        </div>
+                    </div>
+                    <div id="presets" class="preset-list" role="group" aria-label="Print library"></div>
+                </section>
+                <section id="controls-panel" class="texture" aria-labelledby="texture-heading">
+                    <div class="section-title"><h2 id="texture-heading"><span class="desktop-control-title">Print controls</span><span class="mobile-preset-name" id="active-preset"></span></h2><button id="reset" class="text-button">Reset</button></div>
+                    <div id="sliders"></div>
+                    <details id="palette" class="palette">
+                        <summary><svg aria-hidden="true"><use href="#down"/></svg><span>Palette</span><span id="palette-swatches" class="swatches" aria-hidden="true"></span></summary>
+                        <div class="drawer">
+                            <div id="colors" class="colors"></div>
+                            <div class="palette-actions"><button id="add-color" class="button"><svg aria-hidden="true"><use href="#plus"/></svg>Add color</button><button id="extract" class="button" disabled>Sample frame</button></div>
+                        </div>
+                    </details>
+                </section>
+            </div>
+        </aside>
+    </main>
+    <footer class="status"><span class="status-dot"></span>Processed on this device</footer>
+    <dialog id="camera-dialog" aria-labelledby="record-heading">
+        <form method="dialog">
+            <h2 id="record-heading">Record camera</h2>
+            <label class="mic"><input id="microphone" type="checkbox" checked>Include microphone audio</label>
+            <div class="dialog-actions"><button class="button" value="cancel">Cancel</button><button class="button primary" value="record">Start recording</button></div>
+        </form>
+    </dialog>
+</body>
+</html>

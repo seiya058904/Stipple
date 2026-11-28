@@ -41,3 +41,4 @@ dithermark/*.html
 dithermark/*.png
 dithermark/*.ico
 dithermark/assets/*
+/dist/

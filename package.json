@@ -1,17 +1,18 @@
 {
-    "name": "dithermark",
+    "name": "stipple",
     "type": "module",
     "version": "1.0.0",
-    "description": "Web application to interactively demonstrate image dithering algorithms",
-    "main": "js/index.js",
+    "description": "A local browser darkroom for dithering moving images",
     "scripts": {
         "test": "node --test",
-        "start": "node server/index.js",
-        "watch": "webpack --config build/webpack.config.js --watch",
-        "build": "npm run build:html && npm run build:js",
+        "start": "npm run build && node build/serve-stipple.js",
+        "build": "webpack --config build/webpack.stipple.js",
+        "start:upstream": "node server/index.js",
+        "watch:upstream": "webpack --config build/webpack.config.js --watch",
+        "build:upstream": "npm run build:html && npm run build:js",
         "build:html": "node build/build.js",
         "build:js": "webpack --config build/webpack.config.js",
-        "deploy": "npm run deploy:html && npm run deploy:js",
+        "deploy:upstream": "npm run deploy:html && npm run deploy:js",
         "deploy:html": "IS_PRODUCTION=true node build/build.js",
         "deploy:js": "webpack --config build/webpack.production.config.js",
         "seed:unsplash": "node scripts/unsplash-random-images.js",
@@ -19,14 +20,14 @@
     },
     "repository": {
         "type": "git",
-        "url": "git+https://github.com/allen-garvey/dithermark.git"
+        "url": "git+https://github.com/seiya058904/Stipple.git"
     },
     "author": "Allen Garvey",
     "license": "MIT",
     "bugs": {
-        "url": "https://github.com/allen-garvey/dithermark/issues"
+        "url": "https://github.com/seiya058904/Stipple/issues"
     },
-    "homepage": "https://github.com/allen-garvey/dithermark#readme",
+    "homepage": "https://seiya058904.github.io/Stipple/",
     "dependencies": {
         "mediabunny": "1.49.0",
         "vue": "3.5.17"

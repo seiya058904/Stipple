@@ -1,0 +1,60 @@
+const types = [
+    'video/mp4;codecs=avc1.420034,mp4a.40.2',
+    'video/mp4',
+    'video/webm;codecs=vp9,opus',
+    'video/webm;codecs=vp8,opus',
+    'video/webm',
+];
+
+export async function recordCamera(canvas, fps, withAudio, signal) {
+    signal.throwIfAborted();
+    if (typeof MediaRecorder !== 'function' || !canvas.captureStream) {
+        throw new Error('Camera recording is unavailable in this browser.');
+    }
+    const microphone = withAudio ? await navigator.mediaDevices.getUserMedia({ audio: true }) : null;
+    let stream;
+    const release = () => {
+        stream?.getTracks().forEach(track => track.stop());
+        microphone?.getTracks().forEach(track => track.stop());
+    };
+    try {
+        signal.throwIfAborted();
+        const manualFrames = typeof globalThis.CanvasCaptureMediaStreamTrack?.prototype.requestFrame === 'function';
+        stream = canvas.captureStream(manualFrames ? 0 : fps);
+        const videoTrack = stream.getVideoTracks()[0];
+        for (const track of microphone?.getAudioTracks() ?? []) stream.addTrack(track);
+        const mimeType = types.find(type => MediaRecorder.isTypeSupported(type));
+        const recorder = new MediaRecorder(stream, { mimeType, videoBitsPerSecond: 12_000_000 });
+        const chunks = [];
+        const stop = () => {
+            if (recorder.state !== 'inactive') recorder.stop();
+        };
+        const cancel = () => { stop(); release(); };
+        const done = new Promise((resolve, reject) => {
+            recorder.ondataavailable = event => {
+                if (event.data.size && !signal.aborted) chunks.push(event.data);
+            };
+            recorder.onerror = event => reject(event.error ?? new Error('Camera recording stopped unexpectedly.'));
+            recorder.onstop = () => {
+                if (signal.aborted) {
+                    chunks.length = 0;
+                    reject(signal.reason);
+                    return;
+                }
+                const type = recorder.mimeType || chunks[0]?.type || 'video/webm';
+                resolve({ blob: new Blob(chunks, { type }), ext: type.startsWith('video/mp4') ? '.mp4' : '.webm' });
+            };
+        }).finally(() => {
+            signal.removeEventListener('abort', cancel);
+            recorder.ondataavailable = recorder.onstop = recorder.onerror = null;
+            chunks.length = 0;
+            release();
+        });
+        recorder.start(500);
+        signal.addEventListener('abort', cancel, { once: true });
+        return { done, stop, requestFrame: () => { if (manualFrames) videoTrack.requestFrame(); } };
+    } catch (error) {
+        release();
+        throw error;
+    }
+}
