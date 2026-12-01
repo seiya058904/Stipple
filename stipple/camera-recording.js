@@ -6,7 +6,7 @@ const types = [
     'video/webm',
 ];
 
-export async function recordCamera(canvas, fps, withAudio, signal) {
+export async function recordCamera(canvas, fps, withAudio, signal, prepareCanvas) {
     signal.throwIfAborted();
     if (typeof MediaRecorder !== 'function' || !canvas.captureStream) {
         throw new Error('Camera recording is unavailable in this browser.');
@@ -19,6 +19,7 @@ export async function recordCamera(canvas, fps, withAudio, signal) {
     };
     try {
         signal.throwIfAborted();
+        prepareCanvas();
         const manualFrames = typeof globalThis.CanvasCaptureMediaStreamTrack?.prototype.requestFrame === 'function';
         stream = canvas.captureStream(manualFrames ? 0 : fps);
         const videoTrack = stream.getVideoTracks()[0];

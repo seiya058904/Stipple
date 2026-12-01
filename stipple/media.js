@@ -8,18 +8,21 @@ export function closeSource(source) {
     if (!source) return;
     source.events?.abort();
     source.stream?.getTracks().forEach(track => track.stop());
+    source.stream = null;
     if (source.video) {
         source.video.pause();
         source.video.srcObject = null;
         source.video.removeAttribute('src');
         source.video.load();
         source.video.remove();
+        source.video = null;
     }
     if (source.url) {
         URL.revokeObjectURL(source.url);
         source.url = null;
     }
     source.image?.close?.();
+    source.image = null;
     source.mapFrame = null;
 }
 

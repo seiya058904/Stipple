@@ -119,7 +119,7 @@ The defaults are part of each print. **Reset** returns the selected print to its
 
 Press **Space** for playback or **C** for comparison. With the timeline focused, the arrow keys move one output frame. Saving a PNG always captures the processed image at source dimensions, including when comparison is visible.
 
-The preview requires WebGL 2. File export uses WebCodecs and prefers H.264/AAC MP4, with a VP9/Opus or VP8/Opus WebM fallback. Decode and encode support depend on the browser and device. Compatible audio can be copied directly. Some sources require browser-native audio transcoding to preserve the timeline in the selected container. Video conversion runs in a dedicated worker on supported devices. The encoded file is assembled in memory, so the maximum practical clip length depends on available memory. Moving the tab to the background finishes a live recording.
+The preview requires WebGL 2. File export uses WebCodecs and prefers H.264/AAC MP4, with a VP9/Opus or VP8/Opus WebM fallback. Decode and encode support depend on the browser and device. Compatible audio can be copied directly. Some sources require browser-native audio transcoding to preserve the timeline in the selected container. Video conversion runs in a dedicated worker on supported devices. Encoded data is assembled into a local download in chunks. Long clips still depend on the browser's available resources. Moving the tab to the background finishes a live recording.
 
 <a id="inside"></a>
 ## ⚙️ Inside the darkroom
@@ -135,7 +135,7 @@ The preview uses **WebGL 2** to render each treatment. Fixed Bayer, halftone and
 | [`stipple/renderer.js`](stipple/renderer.js) | WebGL print rendering |
 | [`stipple/presets.js`](stipple/presets.js) | Print defaults, controls and palette extraction |
 | [`stipple/media.js`](stipple/media.js) | Media input and playback |
-| [`stipple/export.js`](stipple/export.js) · [`stipple/export-worker.js`](stipple/export-worker.js) | Video export and worker processing |
+| [`stipple/export.js`](stipple/export.js) · [`stipple/export-worker.js`](stipple/export-worker.js) · [`stipple/export-target.js`](stipple/export-target.js) | Video export, worker processing and local file assembly |
 | [`stipple/camera-recording.js`](stipple/camera-recording.js) | Camera recording |
 | [`stipple/index.html`](stipple/index.html) · [`stipple/style.css`](stipple/style.css) | Interface and styling |
 

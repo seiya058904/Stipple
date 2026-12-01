@@ -14,7 +14,7 @@ export default {
     entry: resolve(root, 'stipple/main.js'),
     output: {
         path: resolve(root, 'dist'),
-        filename: 'stipple.js',
+        filename: 'stipple.[contenthash].js',
         chunkFilename: 'media.[contenthash].js',
         clean: true,
     },
@@ -27,7 +27,12 @@ export default {
                         for (const file of files) {
                             const name = file.startsWith('node_modules') ? 'mediabunny-license.txt' : file.split('/').pop();
                             compilation.fileDependencies.add(resolve(root, file));
-                            compilation.emitAsset(name, new webpack.sources.RawSource(readFileSync(resolve(root, file))));
+                            let bytes = readFileSync(resolve(root, file));
+                            if (name === 'index.html') {
+                                const [entry] = compilation.entrypoints.get('main').getFiles();
+                                bytes = bytes.toString('utf8').replace('./stipple.js', `./${entry}`);
+                            }
+                            compilation.emitAsset(name, new webpack.sources.RawSource(bytes));
                         }
                     }
                 );

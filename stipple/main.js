@@ -72,15 +72,13 @@ function paint() {
     if (!renderer || (!source && uploadedFrame !== sampleFrame)) return;
     if (dirty) renderer.process(controls.settings);
     dirty = false;
-    if (job?.kind === 'camera') {
+    if (job?.recording) {
         renderer.present();
     } else {
         const scale = displayWidth && displayHeight
             ? Math.min(1, displayWidth * devicePixelRatio / renderer.width, displayHeight * devicePixelRatio / renderer.height)
             : 1;
-        const comparing = compare.checked;
-        if (comparing) comparison.style.setProperty('--split', `${split.value}%`);
-        comparison.hidden = !comparing;
+        const comparing = job?.kind !== 'camera' && compare.checked;
         renderer.present(comparing ? Number(split.value) / 100 : 0,
             Math.max(1, Math.round(renderer.width * scale)), Math.max(1, Math.round(renderer.height * scale)));
     }
@@ -116,20 +114,20 @@ function updateTransport() {
     const total = clipDuration(current);
     if (!Number.isFinite(total)) return;
     const target = seekIntent?.time ?? current.cursor ?? current.video.currentTime;
-    const durationChanged = seek.max !== String(total);
+    const durationChanged = Number(seek.max) !== total;
     if (durationChanged) seek.max = total;
     const moved = Math.abs(seek.valueAsNumber - target) >= 0.0005;
     if (moved) seek.value = target;
-    const elapsed = timecode(target);
-    const duration = timecode(total);
-    const labelsChanged = elapsedTime.textContent !== elapsed || durationTime.textContent !== duration;
-    if (labelsChanged) {
-        elapsedTime.textContent = elapsed;
-        durationTime.textContent = duration;
-    }
-    if (labelsChanged || durationChanged || seekIntent) {
+    const second = Math.floor(target);
+    if (current.elapsedSecond !== second || durationChanged || current.labeledSeek !== seekIntent) {
+        const elapsed = timecode(second);
+        const duration = timecode(total);
+        if (elapsedTime.textContent !== elapsed) elapsedTime.textContent = elapsed;
+        if (durationTime.textContent !== duration) durationTime.textContent = duration;
         const fraction = seekIntent ? `.${String(Math.floor(target * 1000 + 0.00001) % 1000).padStart(3, '0')}` : '';
         seek.setAttribute('aria-valuetext', `${elapsed}${fraction} of ${duration}`);
+        current.elapsedSecond = second;
+        current.labeledSeek = seekIntent;
     }
     if (durationChanged || moved || seekIntent) fillRange(seek);
 }
@@ -205,7 +203,7 @@ function finishSeek(current) {
         if (alignPausedFrame(current, slot, fps)) return;
     }
     lastSlot = -1;
-    if (renderer && video.readyState >= 2 && upload()) schedulePaint();
+    if ((isLatest || scrub || !seekIntent) && renderer && video.readyState >= 2 && upload()) schedulePaint();
     if (isLatest) {
         current.cursor = video.paused ? seekIntent.time : null;
         seekIntent = null;
@@ -268,10 +266,8 @@ function updateUI() {
     get('audio').disabled = busy || source?.kind === 'demo';
     seek.disabled = busy;
     compare.disabled = !previewReady || job?.kind === 'camera';
-    if (compare.disabled || !compare.checked) {
-        comparison.hidden = true;
-        endSplitDrag();
-    }
+    comparison.hidden = compare.disabled || !compare.checked;
+    if (comparison.hidden) endSplitDrag();
     get('export-progress').hidden = !busy;
     controls.setAvailability(busy || !previewReady, previewReady, !source?.video);
 }
@@ -414,8 +410,14 @@ function clearCurrent() {
 
 function closeCamera() {
     if (job?.kind === 'camera' && !job.pendingPermission && !job.abort.signal.aborted) {
-        // Finalize captured frames before releasing the physical camera.
+        // Release the camera promptly, but keep the capture canvas at its
+        // recording size until MediaRecorder has delivered its last chunk.
+        job.closeCamera = true;
         job.stop?.();
+        stopWatching?.();
+        source.stream?.getTracks().forEach(track => track.stop());
+        source.stream = null;
+        if (job.recording) return;
     } else abortJob();
     if (cameraDialog.open) cameraDialog.close('cancel');
     releaseCurrent();
@@ -599,13 +601,19 @@ async function runExport(withAudio) {
     try {
         let result;
         if (camera) {
-            paint();
-            const recording = await recordCamera(canvas, settings.fps, withAudio, signal);
+            schedulePaint();
+            const recording = await recordCamera(canvas, settings.fps, withAudio, signal, () => {
+                if (!renderer) throw new Error('Graphics stopped during recording. Try again.');
+                if (dirty) renderer.process(settings);
+                dirty = false;
+                renderer.present();
+            });
             if (signal.aborted) {
                 await recording.done;
                 signal.throwIfAborted();
             }
             active.pendingPermission = false;
+            active.recording = true;
             active.capture = recording.requestFrame;
             function prepareSaving() {
                 active.stop = null;
@@ -625,6 +633,8 @@ async function runExport(withAudio) {
             paint();
             timer = setInterval(refresh, 250);
             result = await recording.done;
+            active.recording = false;
+            schedulePaint();
             signal.throwIfAborted();
             if (active.stop) prepareSaving();
             if (!result.blob.size) throw new Error('This recording did not contain any frames.');
@@ -665,6 +675,7 @@ async function runExport(withAudio) {
         clearInterval(timer);
         if (job === active) {
             job = null;
+            if (active.closeCamera && current === source) releaseCurrent();
             if (resume && current === source && !document.hidden && renderer) restorePlayback(current);
             updateUI();
             schedulePaint();
@@ -832,6 +843,7 @@ function endSplitDrag(event) {
 }
 
 function updateSplit() {
+    comparison.style.setProperty('--split', `${split.value}%`);
     split.setAttribute('aria-valuetext', `${split.value}% original`);
     schedulePaint();
 }
@@ -842,7 +854,8 @@ function moveSplit(drag, x) {
 }
 
 compare.oninput = () => {
-    if (!compare.checked) endSplitDrag();
+    comparison.hidden = compare.disabled || !compare.checked;
+    if (comparison.hidden) endSplitDrag();
     schedulePaint();
 };
 comparison.onpointerdown = event => {
@@ -981,5 +994,14 @@ window.addEventListener('resize', () => schedulePaint());
 
 canDrop.addEventListener('change', updateUI);
 bootRenderer();
-sampleFrame.image.onload = () => { if (!source) updateUI(); };
 sampleFrame.image.src = './sample-frame.webp';
+void sampleFrame.image.decode().then(() => {
+    if (source) return;
+    try {
+        updateUI();
+    } catch (error) {
+        renderer = null;
+        updateUI();
+        announce(error.message, true);
+    }
+}, () => {});

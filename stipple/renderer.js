@@ -1,9 +1,11 @@
 import { patterns, sortedColors } from './presets.js';
 
-const vertex = `#version 300 es
-void main() {
+const trianglePosition = `
     vec2 p = vec2(float((gl_VertexID << 1) & 2), float(gl_VertexID & 2));
-    gl_Position = vec4(p * 2.0 - 1.0, 0.0, 1.0);
+    gl_Position = vec4(p * 2.0 - 1.0, 0.0, 1.0);`;
+
+const vertex = `#version 300 es
+void main() {${trianglePosition}
 }`;
 
 const effect = `#version 300 es
@@ -62,35 +64,49 @@ void main() {
             + texture(source, uv + vec2(d.x, -d.y)).rgb + texture(source, uv + vec2(-d.x, d.y)).rgb) * 0.25;
     }
     float tone = toneOf(rgb);
-    float rank = rankAt(cell);
     vec3 ink;
     if (technique == 0) {
         ink = printInks(rgb, tone, cell, uv);
-    } else if (technique == 1) {
-        float density = mix(tone, smoothstep(0.0, 1.0, tone), 0.38);
-        float grain = (rank - 0.5) * (0.044 + 0.17 * sqrt(max(0.0, tone * (1.0 - tone))));
-        ink = ramp(density + grain);
-    } else if (technique == 2) {
-        // A contact negative leaves a pale silhouette on a Prussian ground.
-        float exposure = 1.0 - clamp(tone + (rgb.b - rgb.r) * 0.18, 0.0, 1.0);
-        float edge = max(abs(dFdx(exposure)), abs(dFdy(exposure)));
-        float stain = mix(exposure * exposure, exposure, 0.38);
-        ink = ramp(stain + (rank - 0.5) * 0.11 + min(edge * 1.6, 0.18));
-    } else if (technique == 3) {
-        // Cross the primary burin strokes only in shadow. Both screens are film-locked.
-        vec2 p = gl_FragCoord.xy;
-        float primary = abs(fract((p.x + p.y * 0.57) / 4.5 + tone * 0.48) * 2.0 - 1.0);
-        float cross = abs(fract((p.x * 0.31 - p.y) / 6.5) * 2.0 - 1.0);
-        float shade = 1.0 - tone;
-        float burr = (rank - 0.5) * 0.13;
-        float lines = max(1.0 - smoothstep(-0.11, 0.11, primary - shade * 0.92 + burr),
-            1.0 - smoothstep(-0.09, 0.09, cross - max(0.0, shade - 0.5) * 1.8 + burr));
-        ink = ramp((1.0 - lines) * (0.58 + 0.42 * tone));
     } else {
-        int index = int(floor(tone * float(count - 1) + 1.0 - rank));
-        ink = colors[index];
+        float rank = rankAt(cell);
+        if (technique == 1) {
+            float density = mix(tone, smoothstep(0.0, 1.0, tone), 0.38);
+            float grain = (rank - 0.5) * (0.044 + 0.17 * sqrt(max(0.0, tone * (1.0 - tone))));
+            ink = ramp(density + grain);
+        } else if (technique == 2) {
+            // A contact negative leaves a pale silhouette on a Prussian ground.
+            float exposure = 1.0 - clamp(tone + (rgb.b - rgb.r) * 0.18, 0.0, 1.0);
+            float edge = max(abs(dFdx(exposure)), abs(dFdy(exposure)));
+            float stain = mix(exposure * exposure, exposure, 0.38);
+            ink = ramp(stain + (rank - 0.5) * 0.11 + min(edge * 1.6, 0.18));
+        } else if (technique == 3) {
+            // Cross the primary burin strokes only in shadow. Both screens are film-locked.
+            vec2 p = gl_FragCoord.xy;
+            float primary = abs(fract((p.x + p.y * 0.57) / 4.5 + tone * 0.48) * 2.0 - 1.0);
+            float cross = abs(fract((p.x * 0.31 - p.y) / 6.5) * 2.0 - 1.0);
+            float shade = 1.0 - tone;
+            float burr = (rank - 0.5) * 0.13;
+            float lines = max(1.0 - smoothstep(-0.11, 0.11, primary - shade * 0.92 + burr),
+                1.0 - smoothstep(-0.09, 0.09, cross - max(0.0, shade - 0.5) * 1.8 + burr));
+            ink = ramp((1.0 - lines) * (0.58 + 0.42 * tone));
+        } else {
+            int index = int(floor(tone * float(count - 1) + 1.0 - rank));
+            ink = colors[index];
+        }
     }
     color = vec4(ink, 1.0);
+}`;
+
+const outputVertex = `#version 300 es
+uniform sampler2D processed;
+uniform vec2 size, displaySize;
+uniform int block, level;
+flat out vec2 grid, scale, footprint;
+
+void main() {${trianglePosition}
+    grid = vec2(textureSize(processed, level));
+    scale = grid / vec2(textureSize(processed, 0)) / float(block);
+    footprint = size / displaySize * scale;
 }`;
 
 const output = `#version 300 es
@@ -100,6 +116,7 @@ uniform sampler2D source, processed;
 uniform vec2 size, displaySize;
 uniform int block, level;
 uniform float split;
+flat in vec2 grid, scale, footprint;
 out vec4 color;
 
 // Integrate the strictly rectangular ink cells over the area of a display pixel.
@@ -138,17 +155,14 @@ vec3 wideBox(vec2 center, vec2 footprint, vec2 grid) {
 }
 
 void main() {
-    vec2 uv = vec2(gl_FragCoord.x, displaySize.y - gl_FragCoord.y) / displaySize;
-    vec2 point = uv * size;
+    vec2 position = vec2(gl_FragCoord.x, displaySize.y - gl_FragCoord.y);
+    vec2 uv = position / displaySize;
     if (uv.x < split) {
         color = vec4(texture(source, uv).rgb, 1.0);
     } else if (all(equal(size, displaySize))) {
-        color = texelFetch(processed, ivec2(point) / block, 0);
+        color = texelFetch(processed, ivec2(position) / block, 0);
     } else {
-        vec2 grid = vec2(textureSize(processed, level));
-        vec2 scale = grid / vec2(textureSize(processed, 0)) / float(block);
-        vec2 center = point * scale;
-        vec2 footprint = size / displaySize * scale;
+        vec2 center = (uv * size) * scale;
         vec3 ink;
         float extent = max(footprint.x, footprint.y);
         if (extent > 2.0) {
@@ -163,6 +177,19 @@ void main() {
         }
         color = vec4(ink, 1.0);
     }
+}`;
+
+const nativeOutput = `#version 300 es
+precision highp float;
+precision highp int;
+uniform sampler2D processed;
+uniform vec2 size;
+uniform int block;
+out vec4 color;
+
+void main() {
+    vec2 position = vec2(gl_FragCoord.x, size.y - gl_FragCoord.y);
+    color = texelFetch(processed, ivec2(position) / block, 0);
 }`;
 
 const sourceSample = `#version 300 es
@@ -183,8 +210,8 @@ void main() {
     color = vec4(rgb / 9.0, 1.0);
 }`;
 
-function program(gl, fragment, names) {
-    const shaders = [[gl.VERTEX_SHADER, vertex], [gl.FRAGMENT_SHADER, fragment]].map(([type, source]) => {
+function program(gl, fragment, names, vertexShader = vertex) {
+    const shaders = [[gl.VERTEX_SHADER, vertexShader], [gl.FRAGMENT_SHADER, fragment]].map(([type, source]) => {
         const shader = gl.createShader(type);
         gl.shaderSource(shader, source);
         gl.compileShader(shader);
@@ -201,6 +228,15 @@ function program(gl, fragment, names) {
     }
     shaders.forEach(shader => gl.deleteShader(shader));
     return { handle, uniforms: Object.fromEntries(names.map(name => [name, gl.getUniformLocation(handle, name)])) };
+}
+
+function outputPass(gl, native) {
+    const pass = native ? program(gl, nativeOutput, ['processed', 'size', 'block'])
+        : program(gl, output, ['source', 'processed', 'size', 'displaySize', 'block', 'level', 'split'], outputVertex);
+    gl.useProgram(pass.handle);
+    gl.uniform1i(pass.uniforms.processed, 2);
+    if (!native) gl.uniform1i(pass.uniforms.source, 0);
+    return { ...pass, state: {} };
 }
 
 function texture(gl, unit, filter) {
@@ -222,7 +258,10 @@ export class Renderer {
         this.canvas = canvas;
         this.maxSize = Math.min(gl.getParameter(gl.MAX_TEXTURE_SIZE), gl.getParameter(gl.MAX_RENDERBUFFER_SIZE));
         this.effect = program(gl, effect, ['source', 'matrix', 'size', 'colors[0]', 'count', 'patternSize', 'technique', 'block', 'contrast', 'threshold']);
-        this.output = program(gl, output, ['source', 'processed', 'size', 'displaySize', 'block', 'level', 'split']);
+        gl.useProgram(this.effect.handle);
+        gl.uniform1i(this.effect.uniforms.source, 0);
+        gl.uniform1i(this.effect.uniforms.matrix, 1);
+        this.effectState = {};
         this.source = texture(gl, 0, gl.LINEAR);
         this.matrices = patterns.map(({ size, ranks }) => {
             const handle = texture(gl, 1, gl.NEAREST);
@@ -247,24 +286,20 @@ export class Renderer {
     clear() {
         this.resize(1, 1);
         this.canvas.width = this.canvas.height = 1;
-        const gl = this.gl;
-        gl.activeTexture(gl.TEXTURE2);
-        // Redefining level zero alone leaves minification levels allocated.
-        if (this.hasMips) {
-            gl.deleteTexture(this.processed);
-            this.processed = texture(gl, 2, gl.LINEAR);
-            this.hasMips = false;
-        }
-        this.resizeGrid(1, 1);
-        gl.bindFramebuffer(gl.FRAMEBUFFER, null);
+        if (this.gridWidth !== 1 || this.gridHeight !== 1) this.resizeGrid(1, 1);
+        this.gl.bindFramebuffer(this.gl.FRAMEBUFFER, null);
     }
 
     resizeGrid(width, height) {
         const gl = this.gl;
-        gl.activeTexture(gl.TEXTURE2);
-        gl.bindTexture(gl.TEXTURE_2D, this.processed);
+        // Redefining level zero alone leaves the old minification levels allocated.
+        if (this.mipLimit) {
+            gl.deleteTexture(this.processed);
+            this.processed = texture(gl, 2, gl.LINEAR);
+        } else {
+            gl.activeTexture(gl.TEXTURE2);
+        }
         gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA8, width, height, 0, gl.RGBA, gl.UNSIGNED_BYTE, null);
-        gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR);
         gl.bindFramebuffer(gl.FRAMEBUFFER, this.buffer);
         // Attach allocated storage. Some mobile drivers lose the attachment when its size changes.
         gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, this.processed, 0);
@@ -273,6 +308,8 @@ export class Renderer {
         }
         this.gridWidth = width;
         this.gridHeight = height;
+        this.mipLimit = 0;
+        this.validMipLevel = 0;
     }
 
     upload(frame) {
@@ -289,29 +326,44 @@ export class Renderer {
         if (width !== this.gridWidth || height !== this.gridHeight) {
             this.resizeGrid(width, height);
         }
-        gl.activeTexture(gl.TEXTURE1);
-        gl.bindTexture(gl.TEXTURE_2D, this.matrices[pattern]);
         gl.bindFramebuffer(gl.FRAMEBUFFER, this.buffer);
         gl.viewport(0, 0, width, height);
         const { handle, uniforms: u } = this.effect;
+        const state = this.effectState;
         gl.useProgram(handle);
-        gl.uniform1i(u.source, 0);
-        gl.uniform1i(u.matrix, 1);
-        gl.uniform1i(u.patternSize, patterns[pattern].size);
-        gl.uniform1i(u.count, colors.length);
-        gl.uniform1i(u.technique, settings.process);
-        gl.uniform2f(u.size, this.width, this.height);
-        gl.uniform1f(u.block, pixel);
-        gl.uniform1f(u.contrast, contrast);
-        gl.uniform1f(u.threshold, threshold);
+        if (pattern !== state.pattern) {
+            gl.activeTexture(gl.TEXTURE1);
+            gl.bindTexture(gl.TEXTURE_2D, this.matrices[pattern]);
+            gl.uniform1i(u.patternSize, patterns[pattern].size);
+            state.pattern = pattern;
+        }
+        if (settings.process !== state.technique) {
+            gl.uniform1i(u.technique, settings.process);
+            state.technique = settings.process;
+        }
+        if (this.width !== state.width || this.height !== state.height) {
+            gl.uniform2f(u.size, this.width, this.height);
+            state.width = this.width;
+            state.height = this.height;
+        }
+        if (pixel !== this.pixel) gl.uniform1f(u.block, pixel);
+        if (contrast !== state.contrast) {
+            gl.uniform1f(u.contrast, contrast);
+            state.contrast = contrast;
+        }
+        if (threshold !== state.threshold) {
+            gl.uniform1f(u.threshold, threshold);
+            state.threshold = threshold;
+        }
         // The palette can be edited in place while a movie is playing.
         if (!this.palette || colors.length !== this.palette.length || colors.some((color, i) => color !== this.palette[i])) {
+            if (colors.length !== this.palette?.length) gl.uniform1i(u.count, colors.length);
             gl.uniform3fv(u['colors[0]'], sortedColors(colors).flat().map(channel => channel / 255));
             this.palette = colors.slice();
         }
         gl.drawArrays(gl.TRIANGLES, 0, 3);
         this.pixel = pixel;
-        this.mipsValid = false;
+        this.validMipLevel = 0;
     }
 
     present(split = 0, displayWidth = this.width, displayHeight = this.height) {
@@ -322,24 +374,45 @@ export class Renderer {
         if (this.canvas.width !== displayWidth) this.canvas.width = displayWidth;
         if (this.canvas.height !== displayHeight) this.canvas.height = displayHeight;
         gl.viewport(0, 0, displayWidth, displayHeight);
+        const native = split === 0 && displayWidth === this.width && displayHeight === this.height;
         const footprint = Math.max(this.width / displayWidth, this.height / displayHeight) / this.pixel;
-        const level = Math.max(0, Math.ceil(Math.log2(footprint / 7)));
-        if (level && !this.mipsValid) {
+        const level = split < 1 ? Math.max(0, Math.ceil(Math.log2(footprint / 7))) : 0;
+        if (level > this.validMipLevel) {
             gl.activeTexture(gl.TEXTURE2);
+            if (level !== this.mipLimit) gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAX_LEVEL, level);
             gl.generateMipmap(gl.TEXTURE_2D);
-            gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR_MIPMAP_NEAREST);
-            this.hasMips = true;
-            this.mipsValid = true;
+            if (!this.mipLimit) gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR_MIPMAP_NEAREST);
+            this.mipLimit = level;
+            this.validMipLevel = level;
         }
-        const { handle, uniforms: u } = this.output;
+        // Export uses the native program and does not compile the preview filters.
+        const { handle, uniforms: u, state } = native ? (this.native ??= outputPass(gl, true))
+            : (this.output ??= outputPass(gl, false));
         gl.useProgram(handle);
-        gl.uniform1i(u.source, 0);
-        gl.uniform1i(u.processed, 2);
-        gl.uniform2f(u.size, this.width, this.height);
-        gl.uniform1i(u.block, this.pixel);
-        gl.uniform2f(u.displaySize, displayWidth, displayHeight);
-        gl.uniform1i(u.level, level);
-        gl.uniform1f(u.split, split);
+        if (this.width !== state.width || this.height !== state.height) {
+            gl.uniform2f(u.size, this.width, this.height);
+            state.width = this.width;
+            state.height = this.height;
+        }
+        if (this.pixel !== state.pixel) {
+            gl.uniform1i(u.block, this.pixel);
+            state.pixel = this.pixel;
+        }
+        if (!native) {
+            if (displayWidth !== state.displayWidth || displayHeight !== state.displayHeight) {
+                gl.uniform2f(u.displaySize, displayWidth, displayHeight);
+                state.displayWidth = displayWidth;
+                state.displayHeight = displayHeight;
+            }
+            if (level !== state.level) {
+                gl.uniform1i(u.level, level);
+                state.level = level;
+            }
+            if (split !== state.split) {
+                gl.uniform1f(u.split, split);
+                state.split = split;
+            }
+        }
         gl.drawArrays(gl.TRIANGLES, 0, 3);
     }
 
@@ -393,7 +466,8 @@ export class Renderer {
         for (const handle of [this.source, this.processed, ...this.matrices]) gl.deleteTexture(handle);
         gl.deleteFramebuffer(this.buffer);
         gl.deleteProgram(this.effect.handle);
-        gl.deleteProgram(this.output.handle);
+        if (this.output) gl.deleteProgram(this.output.handle);
+        if (this.native) gl.deleteProgram(this.native.handle);
         gl.getExtension('WEBGL_lose_context')?.loseContext();
     }
 }

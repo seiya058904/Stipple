@@ -1,9 +1,10 @@
 import {
-    ALL_FORMATS, BlobSource, BufferTarget, Conversion, Input,
+    ALL_FORMATS, BlobSource, Conversion, Input,
     Mp4OutputFormat, Output, WebMOutputFormat, QUALITY_HIGH, canEncodeVideo,
 } from 'mediabunny';
 import { Renderer } from './renderer.js';
 import { createSrgbMapper } from './media.js';
+import { createExportTarget } from './export-target.js';
 
 export async function probeClip(blob) {
     const input = new Input({ source: new BlobSource(blob), formats: ALL_FORMATS });
@@ -57,7 +58,7 @@ export async function exportClip(blob, settings, signal, onProgress, canvas = do
             // A regular MP4 with a trailing index can be muxed without retaining all
             // encoded samples a second time while the output buffer is growing.
             const format = Format === Mp4OutputFormat ? new Format({ fastStart: false }) : new Format();
-            const target = new BufferTarget();
+            const { target, toBlob } = createExportTarget();
             const output = new Output({ format, target });
             conversion = await Conversion.init({
                 input,
@@ -72,15 +73,12 @@ export async function exportClip(blob, settings, signal, onProgress, canvas = do
                     process(sample) {
                         if (signal.aborted) return null;
                         if (renderer.gl.isContextLost()) throw new Error('Graphics stopped during export. Please try again.');
-                        const frame = sample.toVideoFrame();
-                        try {
-                            renderer.upload(mapFrame?.(frame, width, height) ?? frame);
-                            renderer.process(settings);
-                            renderer.present();
-                            return canvas;
-                        } finally {
-                            frame.close();
-                        }
+                        // Consume the decoded surface synchronously while Mediabunny owns it.
+                        const frame = sample.toCanvasImageSource();
+                        renderer.upload(mapFrame?.(frame, width, height) ?? frame);
+                        renderer.process(settings);
+                        renderer.present();
+                        return canvas;
                     },
                 },
             });
@@ -97,7 +95,7 @@ export async function exportClip(blob, settings, signal, onProgress, canvas = do
             try {
                 await conversion.execute();
                 signal.throwIfAborted();
-                return { blob: new Blob([target.buffer], { type: format.mimeType }), ext: format.fileExtension };
+                return { blob: toBlob(format.mimeType), ext: format.fileExtension };
             } finally {
                 signal.removeEventListener('abort', cancel);
             }
