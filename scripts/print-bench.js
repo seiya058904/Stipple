@@ -35,8 +35,11 @@ export async function measure(rounds = 6, frames = 60) {
             fine: edit({ ...byId(2), pixel: 1 }, 900),
             thumb: edit(byId(3), 192),
             switch: i => { r.process(byId(i % 5)); r.present(0, 900, 506); },
+            rotate8: i => { r.process(presets[i % presets.length]); r.present(0, 900, 506); },
             split: i => r.present(i / frames, 900, 506),
         };
+        // Each print at its shipped defaults, 4K source, preview-sized output.
+        for (const preset of presets) scenarios['print:' + preset.name] = edit(preset, 900);
         for (let round = 0; round <= rounds; round++) {
             for (const [name, draw] of Object.entries(scenarios)) {
                 r.process(byId(0));

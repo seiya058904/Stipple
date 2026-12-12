@@ -2,7 +2,7 @@ import { Renderer } from './renderer.js';
 import { extractPalette } from './presets.js';
 import { fillRange, get, icon, setupControls } from './controls.js';
 import { closeSource, demoPath, download, mediaSize, openSource, previewFrame, timecode, typeOf } from './media.js';
-import { prepareEncoder, recordCamera } from './camera-recording.js';
+import { prepareEncoder, prepareExportEncoder, recordCamera } from './camera-recording.js';
 
 const canvas = get('canvas');
 const stage = get('stage');
@@ -483,6 +483,7 @@ async function choose(kind, file) {
         paint();
         attachSource(source);
         if (kind === 'camera') source.encoderReady = prepareEncoder(width, height, controls.settings.fps);
+        else if (source.video) void prepareExportEncoder(width, height, controls.settings.fps);
         focusPreview = get('empty').contains(document.activeElement);
         if (kind === 'video') void source.video.play().catch(() => {});
     } catch (error) {

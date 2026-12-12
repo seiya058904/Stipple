@@ -3,19 +3,29 @@ const videoBitsPerSecond = 12_000_000;
 // On cold Chromium starts, hardware discovery can outlast MediaRecorder's
 // initial queue. Start discovery during preview, before the recording clock.
 // The hint never chooses the codec or gates MediaRecorder compatibility.
-export async function prepareEncoder(width, height, fps) {
+export async function prepareEncoder(width, height, fps, config = {}) {
     if (typeof globalThis.VideoEncoder?.isConfigSupported !== 'function') return;
     let timeout;
     try {
         await Promise.race([
             VideoEncoder.isConfigSupported({
-                codec: 'avc1.420034', width, height, framerate: fps,
-                bitrate: videoBitsPerSecond, hardwareAcceleration: 'prefer-hardware',
+                codec: 'avc1.420034', bitrate: videoBitsPerSecond, hardwareAcceleration: 'prefer-hardware',
+                ...config, width, height, framerate: fps,
             }),
             new Promise(resolve => { timeout = setTimeout(resolve, 4000); }),
         ]);
     } catch { /* MediaRecorder also works without WebCodecs. */ }
     finally { clearTimeout(timeout); }
+}
+
+// File export probes the encoder through Mediabunny with the same High profile.
+// A cold probe costs seconds in Chromium, so it should finish while the clip is previewed.
+export function prepareExportEncoder(width, height, fps) {
+    const even = value => Math.ceil(value / 2) * 2;
+    const [w, h] = [even(width), even(height)];
+    return prepareEncoder(w, h, fps, {
+        codec: w * h > 1920 * 1088 ? 'avc1.640033' : 'avc1.640028', bitrate: 6_000_000, hardwareAcceleration: undefined,
+    });
 }
 
 const types = [
