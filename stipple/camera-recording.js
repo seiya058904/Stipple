@@ -1,3 +1,23 @@
+const videoBitsPerSecond = 12_000_000;
+
+// On cold Chromium starts, hardware discovery can outlast MediaRecorder's
+// initial queue. Start discovery during preview, before the recording clock.
+// The hint never chooses the codec or gates MediaRecorder compatibility.
+export async function prepareEncoder(width, height, fps) {
+    if (typeof globalThis.VideoEncoder?.isConfigSupported !== 'function') return;
+    let timeout;
+    try {
+        await Promise.race([
+            VideoEncoder.isConfigSupported({
+                codec: 'avc1.420034', width, height, framerate: fps,
+                bitrate: videoBitsPerSecond, hardwareAcceleration: 'prefer-hardware',
+            }),
+            new Promise(resolve => { timeout = setTimeout(resolve, 4000); }),
+        ]);
+    } catch { /* MediaRecorder also works without WebCodecs. */ }
+    finally { clearTimeout(timeout); }
+}
+
 const types = [
     'video/mp4;codecs=avc1.420034,mp4a.40.2',
     'video/mp4',
@@ -25,7 +45,7 @@ export async function recordCamera(canvas, fps, withAudio, signal, prepareCanvas
         const videoTrack = stream.getVideoTracks()[0];
         for (const track of microphone?.getAudioTracks() ?? []) stream.addTrack(track);
         const mimeType = types.find(type => MediaRecorder.isTypeSupported(type));
-        const recorder = new MediaRecorder(stream, { mimeType, videoBitsPerSecond: 12_000_000 });
+        const recorder = new MediaRecorder(stream, { mimeType, videoBitsPerSecond });
         const chunks = [];
         const stop = () => {
             if (recorder.state !== 'inactive') recorder.stop();

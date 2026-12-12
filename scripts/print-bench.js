@@ -24,6 +24,12 @@ export async function measure(rounds = 6, frames = 60) {
             r.present(0, width, Math.round(width * 9 / 16));
         };
         const scenarios = {
+            fixed: edit({ ...byId(3), pixel: 2 }, 192),
+            equal: i => {
+                const preset = byId(i % 5);
+                r.process({ ...preset, pixel: preset.process === 4 ? 4 : 2 });
+                r.present(0, 900, 506);
+            },
             native: edit(byId(0), 3840),
             slider: edit(byId(0), 900),
             fine: edit({ ...byId(2), pixel: 1 }, 900),

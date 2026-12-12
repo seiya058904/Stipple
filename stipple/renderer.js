@@ -8,13 +8,14 @@ const vertex = `#version 300 es
 void main() {${trianglePosition}
 }`;
 
-const effect = `#version 300 es
+const effect = id => `#version 300 es
 precision highp float;
 precision highp int;
 uniform sampler2D source, matrix;
 uniform vec2 size;
 uniform vec3 colors[4];
-uniform int count, patternSize, technique;
+uniform int count, patternSize;
+const int technique = ${id};
 uniform float block, contrast, threshold, character;
 out vec4 color;
 
@@ -200,6 +201,18 @@ vec3 wideBox(vec2 center, vec2 footprint, vec2 grid) {
     vec2 start = center - footprint * 0.5;
     vec2 end = center + footprint * 0.5;
     vec2 origin = floor(start);
+    // The common 2–3 cell footprint spans at most four cells per axis.
+    if (max(footprint.x, footprint.y) <= 3.0) {
+        vec2 a = pairedTap(start.x, end.x, origin.x);
+        vec2 b = pairedTap(start.x, end.x, origin.x + 2.0);
+        vec2 c = pairedTap(start.y, end.y, origin.y);
+        vec2 d = pairedTap(start.y, end.y, origin.y + 2.0);
+        return (textureLod(processed, vec2(a.x, c.x) / grid, float(level)).rgb * (a.y * c.y)
+            + textureLod(processed, vec2(b.x, c.x) / grid, float(level)).rgb * (b.y * c.y)
+            + textureLod(processed, vec2(a.x, d.x) / grid, float(level)).rgb * (a.y * d.y)
+            + textureLod(processed, vec2(b.x, d.x) / grid, float(level)).rgb * (b.y * d.y))
+            / (footprint.x * footprint.y);
+    }
     vec3 ink = vec3(0.0);
     for (int y = 0; y < 4; ++y) {
         vec2 v = pairedTap(start.y, end.y, origin.y + float(y * 2));
@@ -316,18 +329,14 @@ export class Renderer {
         this.gl = gl;
         this.canvas = canvas;
         this.maxSize = Math.min(gl.getParameter(gl.MAX_TEXTURE_SIZE), gl.getParameter(gl.MAX_RENDERBUFFER_SIZE));
-        this.effect = program(gl, effect, ['source', 'matrix', 'size', 'colors[0]', 'count', 'patternSize', 'technique', 'block', 'contrast', 'threshold', 'character']);
-        gl.useProgram(this.effect.handle);
-        gl.uniform1i(this.effect.uniforms.source, 0);
-        gl.uniform1i(this.effect.uniforms.matrix, 1);
-        this.effectState = {};
+        this.effects = new Map();
         this.source = texture(gl, 0, gl.LINEAR);
         this.matrices = patterns.map(({ size, ranks }) => {
             const handle = texture(gl, 1, gl.NEAREST);
             gl.texImage2D(gl.TEXTURE_2D, 0, gl.R8, size, size, 0, gl.RED, gl.UNSIGNED_BYTE, ranks);
             return handle;
         });
-        this.processed = texture(gl, 2, gl.LINEAR);
+        this.grids = [];
         this.buffer = gl.createFramebuffer();
         this.clear();
     }
@@ -336,6 +345,7 @@ export class Renderer {
         if (width === this.width && height === this.height) return;
         if (Math.max(width, height) > this.maxSize) throw new Error(`This device supports frames up to ${this.maxSize} pixels per side.`);
         const gl = this.gl;
+        this.releaseGrids();
         this.width = width;
         this.height = height;
         gl.activeTexture(gl.TEXTURE0);
@@ -349,25 +359,41 @@ export class Renderer {
         this.gl.bindFramebuffer(this.gl.FRAMEBUFFER, null);
     }
 
+    releaseGrids() {
+        for (const grid of this.grids) this.gl.deleteTexture(grid.texture);
+        this.grids.length = 0;
+        this.gridWidth = this.gridHeight = 0;
+    }
+
     resizeGrid(width, height) {
         const gl = this.gl;
-        // Redefining level zero alone leaves the old minification levels allocated.
-        if (this.mipLimit) {
-            gl.deleteTexture(this.processed);
-            this.processed = texture(gl, 2, gl.LINEAR);
-        } else {
+        // Keep the common 1/2/4 px plates until source dimensions change. The two
+        // smaller grids together cost at most 10 MiB at UHD, before mips.
+        const cached = this.grids.find(grid => grid.width === width && grid.height === height);
+        const reusable = this.width * this.height <= 3840 * 2160
+            && [1, 2, 4].some(n => width === Math.ceil(this.width / n) && height === Math.ceil(this.height / n));
+        if (!reusable || this.grids[0]?.temporary) this.releaseGrids();
+        if (cached && reusable) {
             gl.activeTexture(gl.TEXTURE2);
+            gl.bindTexture(gl.TEXTURE_2D, cached.texture);
+            this.grid = cached;
+        } else {
+            const grid = { width, height, texture: texture(gl, 2, gl.LINEAR), mipLimit: 0, temporary: !reusable };
+            this.grids.push(grid);
+            this.grid = grid;
+            gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA8, width, height, 0, gl.RGBA, gl.UNSIGNED_BYTE, null);
         }
-        gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA8, width, height, 0, gl.RGBA, gl.UNSIGNED_BYTE, null);
         gl.bindFramebuffer(gl.FRAMEBUFFER, this.buffer);
         // Attach allocated storage. Some mobile drivers lose the attachment when its size changes.
-        gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, this.processed, 0);
+        gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, this.grid.texture, 0);
         if (gl.checkFramebufferStatus(gl.FRAMEBUFFER) !== gl.FRAMEBUFFER_COMPLETE) {
+            const retry = this.grids.length > 1;
+            this.releaseGrids();
+            if (retry) return this.resizeGrid(width, height);
             throw new Error('The graphics processor could not allocate the print preview.');
         }
         this.gridWidth = width;
         this.gridHeight = height;
-        this.mipLimit = 0;
         this.validMipLevel = 0;
     }
 
@@ -377,9 +403,26 @@ export class Renderer {
         gl.texSubImage2D(gl.TEXTURE_2D, 0, 0, 0, gl.RGBA, gl.UNSIGNED_BYTE, frame);
     }
 
+    // Let the shader compiler discard unrelated ink math. Export compiles
+    // exactly one process, while preview reuses the programs already visited.
+    effectFor(id) {
+        if (!this.effects.has(id)) {
+            if (!Object.values(technique).includes(id)) throw new Error('Unknown print process.');
+            const gl = this.gl;
+            const pass = program(gl, effect(id), ['source', 'matrix', 'size', 'colors[0]', 'count',
+                'patternSize', 'block', 'contrast', 'threshold', 'character']);
+            gl.useProgram(pass.handle);
+            gl.uniform1i(pass.uniforms.source, 0);
+            gl.uniform1i(pass.uniforms.matrix, 1);
+            this.effects.set(id, { ...pass, state: {} });
+        }
+        return this.effects.get(id);
+    }
+
     process(settings) {
         const gl = this.gl;
         const { pixel, contrast, threshold, pattern, colors } = settings;
+        const { handle, uniforms: u, state } = this.effectFor(settings.process);
         const width = Math.ceil(this.width / pixel);
         const height = Math.ceil(this.height / pixel);
         if (width !== this.gridWidth || height !== this.gridHeight) {
@@ -387,25 +430,25 @@ export class Renderer {
         }
         gl.bindFramebuffer(gl.FRAMEBUFFER, this.buffer);
         gl.viewport(0, 0, width, height);
-        const { handle, uniforms: u } = this.effect;
-        const state = this.effectState;
         gl.useProgram(handle);
-        if (pattern !== state.pattern) {
+        if (pattern !== this.boundPattern) {
             gl.activeTexture(gl.TEXTURE1);
             gl.bindTexture(gl.TEXTURE_2D, this.matrices[pattern]);
+            this.boundPattern = pattern;
+        }
+        if (pattern !== state.pattern) {
             gl.uniform1i(u.patternSize, patterns[pattern].size);
             state.pattern = pattern;
-        }
-        if (settings.process !== state.technique) {
-            gl.uniform1i(u.technique, settings.process);
-            state.technique = settings.process;
         }
         if (this.width !== state.width || this.height !== state.height) {
             gl.uniform2f(u.size, this.width, this.height);
             state.width = this.width;
             state.height = this.height;
         }
-        if (pixel !== this.pixel) gl.uniform1f(u.block, pixel);
+        if (pixel !== state.pixel) {
+            gl.uniform1f(u.block, pixel);
+            state.pixel = pixel;
+        }
         if (contrast !== state.contrast) {
             gl.uniform1f(u.contrast, contrast);
             state.contrast = contrast;
@@ -419,10 +462,10 @@ export class Renderer {
             state.character = settings.character;
         }
         // The palette can be edited in place while a movie is playing.
-        if (!this.palette || colors.length !== this.palette.length || colors.some((color, i) => color !== this.palette[i])) {
-            if (colors.length !== this.palette?.length) gl.uniform1i(u.count, colors.length);
+        if (!state.palette || colors.length !== state.palette.length || colors.some((color, i) => color !== state.palette[i])) {
+            if (colors.length !== state.palette?.length) gl.uniform1i(u.count, colors.length);
             gl.uniform3fv(u['colors[0]'], sortedColors(colors).flat().map(channel => channel / 255));
-            this.palette = colors.slice();
+            state.palette = colors.slice();
         }
         gl.drawArrays(gl.TRIANGLES, 0, 3);
         this.pixel = pixel;
@@ -442,10 +485,10 @@ export class Renderer {
         const level = split < 1 ? Math.max(0, Math.ceil(Math.log2(footprint / 7))) : 0;
         if (level > this.validMipLevel) {
             gl.activeTexture(gl.TEXTURE2);
-            if (level !== this.mipLimit) gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAX_LEVEL, level);
+            if (level !== this.grid.mipLimit) gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAX_LEVEL, level);
             gl.generateMipmap(gl.TEXTURE_2D);
-            if (!this.mipLimit) gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR_MIPMAP_NEAREST);
-            this.mipLimit = level;
+            if (!this.grid.mipLimit) gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR_MIPMAP_NEAREST);
+            this.grid.mipLimit = level;
             this.validMipLevel = level;
         }
         // Export uses the native program and does not compile the preview filters.
@@ -526,9 +569,10 @@ export class Renderer {
             gl.deleteFramebuffer(this.sample.framebuffer);
             gl.deleteProgram(this.sample.handle);
         }
-        for (const handle of [this.source, this.processed, ...this.matrices]) gl.deleteTexture(handle);
+        this.releaseGrids();
+        for (const handle of [this.source, ...this.matrices]) gl.deleteTexture(handle);
         gl.deleteFramebuffer(this.buffer);
-        gl.deleteProgram(this.effect.handle);
+        for (const pass of this.effects.values()) gl.deleteProgram(pass.handle);
         if (this.output) gl.deleteProgram(this.output.handle);
         if (this.native) gl.deleteProgram(this.native.handle);
         gl.getExtension('WEBGL_lose_context')?.loseContext();

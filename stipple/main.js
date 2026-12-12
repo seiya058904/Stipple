@@ -2,7 +2,7 @@ import { Renderer } from './renderer.js';
 import { extractPalette } from './presets.js';
 import { fillRange, get, icon, setupControls } from './controls.js';
 import { closeSource, demoPath, download, mediaSize, openSource, previewFrame, timecode, typeOf } from './media.js';
-import { recordCamera } from './camera-recording.js';
+import { prepareEncoder, recordCamera } from './camera-recording.js';
 
 const canvas = get('canvas');
 const stage = get('stage');
@@ -85,12 +85,26 @@ function paint() {
     job?.capture?.();
 }
 
+// A first visit to a process can compile a program or allocate a new plate.
+// Stop the failing render loop while leaving source replacement and retry available.
+function previewPaint() {
+    try {
+        paint();
+    } catch (error) {
+        if (renderer?.gl.isContextLost()) return;
+        if (job?.kind === 'camera') abortJob();
+        if (source?.kind === 'camera') closeCamera();
+        else source?.video?.pause();
+        announce(error.message || 'Preview failed. Try a different print.', true);
+    }
+}
+
 function schedulePaint(process = false) {
     if (!renderer || (!source && uploadedFrame !== sampleFrame)) return;
     dirty ||= process;
     if (!animation) animation = requestAnimationFrame(() => {
         animation = 0;
-        paint();
+        previewPaint();
     });
 }
 
@@ -320,7 +334,7 @@ function watchVideo(current) {
             lastSlot = slot;
             if (animation) cancelAnimationFrame(animation);
             animation = 0;
-            paint();
+            previewPaint();
         }
         if (stopWatching) requestNext();
     }
@@ -468,6 +482,7 @@ async function choose(kind, file) {
         displayHeight = previewHeight;
         paint();
         attachSource(source);
+        if (kind === 'camera') source.encoderReady = prepareEncoder(width, height, controls.settings.fps);
         focusPreview = get('empty').contains(document.activeElement);
         if (kind === 'video') void source.video.play().catch(() => {});
     } catch (error) {
@@ -592,9 +607,7 @@ async function runExport(withAudio) {
     const { signal } = active.abort;
     const settings = { ...controls.settings, colors: [...controls.settings.colors] };
     announce();
-    let preparation = 'Preparing export…';
-    if (camera) preparation = withAudio ? 'Waiting for microphone…' : 'Preparing recording…';
-    setProgress('preparing', preparation);
+    setProgress('preparing', camera ? 'Preparing recording…' : 'Preparing export…');
     updateUI();
     if (active.returnFocus) get('cancel').focus({ preventScroll: true });
     let timer;
@@ -602,6 +615,9 @@ async function runExport(withAudio) {
         let result;
         if (camera) {
             schedulePaint();
+            await current.encoderReady;
+            signal.throwIfAborted();
+            if (withAudio) setProgress('preparing', 'Waiting for microphone…');
             const recording = await recordCamera(canvas, settings.fps, withAudio, signal, () => {
                 if (!renderer) throw new Error('Graphics stopped during recording. Try again.');
                 if (dirty) renderer.process(settings);
@@ -849,8 +865,9 @@ function updateSplit() {
 }
 
 function moveSplit(drag, x) {
+    const previous = split.value;
     split.value = 100 * (x - drag.left + drag.offset) / drag.width;
-    updateSplit();
+    if (split.value !== previous) updateSplit();
 }
 
 compare.oninput = () => {
