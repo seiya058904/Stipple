@@ -7,12 +7,21 @@ export const patterns = [
     { size: 16, ranks: matrices.blueNoise(16) },
 ];
 
+// Stable IDs travel with settings across the Worker boundary.
+export const technique = Object.freeze({
+    vermilion: 0, silver: 1, blueprint: 2, drypoint: 3, lcd: 4,
+    risograph: 5, mezzotint: 6, woodcut: 7,
+});
+
 export const presets = [
-    { name: 'Vermilion', label: 'Two-ink overprint', process: 0, pattern: 1, colors: ['#242033', '#384e85', '#eb5739', '#f5e8c9'], pixel: 2, fps: 18, contrast: 1.10, threshold: 0.47 },
-    { name: 'Silver Gelatin', label: 'Silver grain', process: 1, pattern: 2, colors: ['#171819', '#656465', '#b4b2ab', '#f7f4ec'], pixel: 2, fps: 24, contrast: 1.13, threshold: 0.48 },
-    { name: 'Blueprint', label: 'Contact negative', process: 2, pattern: 2, colors: ['#0f264c', '#255992', '#629baa', '#e2ecda'], pixel: 2, fps: 20, contrast: 1.12, threshold: 0.48 },
-    { name: 'Drypoint', label: 'Etched line', process: 3, pattern: 2, colors: ['#312d27', '#efe3c7'], pixel: 2, fps: 16, contrast: 1.12, threshold: 0.48 },
-    { name: 'Pocket LCD', label: 'Four-tone matrix', process: 4, pattern: 0, colors: ['#263426', '#526647', '#93a57a', '#d2d8ab'], pixel: 4, fps: 12, contrast: 1.10, threshold: 0.49 },
+    { name: 'Vermilion', label: 'Two-ink overprint', process: technique.vermilion, pattern: 1, colors: ['#242033', '#384e85', '#eb5739', '#f5e8c9'], pixel: 2, fps: 18, contrast: 1.10, threshold: 0.47 },
+    { name: 'Silver Gelatin', label: 'Silver grain', process: technique.silver, pattern: 2, colors: ['#171819', '#656465', '#b4b2ab', '#f7f4ec'], pixel: 2, fps: 24, contrast: 1.04, threshold: 0.49 },
+    { name: 'Blueprint', label: 'Contact negative', process: technique.blueprint, pattern: 2, colors: ['#0f264c', '#255992', '#629baa', '#e2ecda'], pixel: 2, fps: 20, contrast: 1.12, threshold: 0.48 },
+    { name: 'Drypoint', label: 'Etched line', process: technique.drypoint, pattern: 2, colors: ['#312d27', '#efe3c7'], pixel: 1, fps: 16, contrast: 1.12, threshold: 0.48 },
+    { name: 'Pocket LCD', label: 'Four-tone matrix', process: technique.lcd, pattern: 0, colors: ['#263426', '#526647', '#93a57a', '#d2d8ab'], pixel: 4, fps: 12, contrast: 1.03, threshold: 0.50 },
+    { name: 'Risograph', label: 'Teal & rose', process: technique.risograph, character: 50, adjustment: 'Plate offset', pattern: 2, colors: ['#23203f', '#007779', '#ff4773', '#fff1ce'], pixel: 2, fps: 20, contrast: 1.08, threshold: 0.49 },
+    { name: 'Mezzotint', label: 'Burnished grain', process: technique.mezzotint, character: 60, adjustment: 'Grain depth', pattern: 2, colors: ['#170f19', '#734441', '#d59767', '#fff0ca'], pixel: 1, fps: 24, contrast: 1.04, threshold: 0.48 },
+    { name: 'Woodcut', label: 'Carved relief', process: technique.woodcut, character: 68, adjustment: 'Roughness', pattern: 2, colors: ['#102b29', '#e8d79d'], pixel: 2, fps: 16, contrast: 1.16, threshold: 0.50 },
 ];
 
 export const controls = [
@@ -40,6 +49,7 @@ export function extractPalette(pixels, count) {
 }
 
 // A contact sheet of the same source frame, rendered by Renderer at print resolution.
+export const proofSize = { width: 320, height: 180 };
 let proofs;
 export function drawPresetTile(canvas, preset) {
     if (!proofs) {
@@ -50,10 +60,11 @@ export function drawPresetTile(canvas, preset) {
     proofs.then(image => {
         if (!image) return;
         const ctx = canvas.getContext('2d');
-        const height = image.height / presets.length;
+        const { height } = proofSize;
+        if (image.width !== proofSize.width || (preset.process + 1) * height > image.height) return;
         const width = Math.min(image.width, height * canvas.width / canvas.height);
         const cropHeight = Math.min(height, width * canvas.height / canvas.width);
-        ctx.drawImage(image, (image.width - width) / 2, presets.indexOf(preset) * height + (height - cropHeight) / 2,
+        ctx.drawImage(image, (image.width - width) / 2, preset.process * height + (height - cropHeight) / 2,
             width, cropHeight, 0, 0, canvas.width, canvas.height);
     });
 }

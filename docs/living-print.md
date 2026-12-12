@@ -15,3 +15,11 @@ ffmpeg -i stipple/demo.mp4 -f lavfi -i sine=frequency=660:sample_rate=48000 -t 5
 ```
 
 检查人像和暗部辅用 scikit-image v0.24.0 的 astronaut.png 和 rocket.jpg，仅本地 QA。原尺寸输出留在仓库外。可在各阶段提交上重新构建。撤回时按逆序 git revert 对应本地提交，之后重新构建，不覆盖工作树。
+
+## 2. Print engine
+
+基线记录 6063071。保留编码 RGB 的 Rec.709 权重作为艺术明度，调色板和 toneOf 共用排序语义，非物理线性光。最低到最高为暗墨至纸色，四色情况下两种中间墨各成一版，最暗色指定叠印。孔版用红绿差分、错位采样、独立蓝噪阈值与纸纤维；美柔汀按明度打开多尺度凹点；木刻按局部梯度融合两个固定刀场，沿纹理打破等宽线。均无时间种子。
+
+原五版依次软化临界网点、收窄银盐对比避免截白、按梯度长度抑制蓝晒底噪、将干刻默认改为 1 px 保留小幅五官、LCD 调整中点减少亮区并级。保留 1–2 px 双线性中心和更大粒度四点近似，非任意面积精确积分。
+
+同一服务器控制台运行 `await (await import('/scripts/print-check.js')).verifyPrints()`，Chrome 384 组复绘与原尺寸网格逐字节核对通过。印样再生成用 `const a=document.createElement('a'); a.href=await (await import('/scripts/print-proofs.js')).proofs(); a.download='proofs.webp'; a.click()`，将下载文件置于 stipple/。固定 ID 对应 320×180 一行，不按数组长度切片。

@@ -1,4 +1,4 @@
-import { patterns, sortedColors } from './presets.js';
+import { patterns, sortedColors, technique } from './presets.js';
 
 const trianglePosition = `
     vec2 p = vec2(float((gl_VertexID << 1) & 2), float(gl_VertexID & 2));
@@ -15,7 +15,7 @@ uniform sampler2D source, matrix;
 uniform vec2 size;
 uniform vec3 colors[4];
 uniform int count, patternSize, technique;
-uniform float block, contrast, threshold;
+uniform float block, contrast, threshold, character;
 out vec4 color;
 
 float toneOf(vec3 rgb) {
@@ -41,12 +41,63 @@ vec3 printInks(vec3 rgb, float tone, ivec2 cell, vec2 uv) {
     float warmth = shifted.r - shifted.b;
     float warmTone = toneOf(shifted);
     float warmInk = clamp(0.98 * (1.0 - warmTone) + warmth * (1.05 - 0.55 * warmTone) - 0.13, 0.0, 1.0);
-    float blue = step(rankAt(cell), coolInk);
-    float red = step(rankAt(ivec2(cell.x + cell.y + 3, cell.y - cell.x)), warmInk);
+    // Feather only the transition around each threshold to retain small features.
+    float blue = smoothstep(-0.075, 0.075, coolInk - rankAt(cell));
+    float red = smoothstep(-0.075, 0.075, warmInk - rankAt(ivec2(cell.x + cell.y + 3, cell.y - cell.x)));
     vec3 paper = colors[count - 1];
     vec3 cool = count == 4 ? colors[1] : colors[0];
     vec3 warm = count > 2 ? colors[count - 2] : mix(paper, cool, 0.52);
     return mix(mix(paper, cool, blue), mix(warm, colors[0], blue), red);
+}
+
+// Integer coordinates keep the paper fixed through playback, seeking and resizing.
+float tooth(ivec2 cell) {
+    uint h = uint(cell.x) * 0x9e3779b9u + uint(cell.y) * 0x85ebca6bu;
+    h = (h ^ (h >> 16)) * 0x7feb352du;
+    return float(h ^ (h >> 15)) / 4294967296.0;
+}
+
+vec3 risograph(vec3 rgb, float tone, vec2 uv, ivec2 cell) {
+    // Separate complementary dyes. The rose drum trails the teal drum.
+    vec3 offset = texture(source, uv + vec2(-3.3, 1.7) * character * block / size).rgb;
+    float cyan = 1.10 * (1.0 - tone) + (rgb.g - rgb.r) * 1.25;
+    float rose = 0.88 * (1.0 - toneOf(offset)) + (offset.r - offset.g) * 1.32;
+    float fibers = tooth(cell) - 0.5;
+    float a = smoothstep(-0.19, 0.19, cyan - rankAt(cell) + fibers * 0.27);
+    float b = smoothstep(-0.19, 0.19, rose - rankAt(ivec2(-cell.y, cell.x) + 7) - fibers * 0.23);
+    vec3 paper = colors[count - 1];
+    vec3 first = count == 4 ? colors[1] : mix(paper, colors[0], 0.81);
+    vec3 second = count >= 3 ? colors[count - 2] : mix(paper, colors[0], 0.54);
+    vec3 overlap = count == 3 ? min(first, second) * 0.69 : colors[0];
+    return mix(mix(paper, first, a), mix(second, overlap, a), b);
+}
+
+vec3 mezzotint(float tone, ivec2 cell) {
+    // Burnishing opens clusters of pits in a dark plate, then polishes the highlights.
+    float pits = 0.54 * tooth(cell) + 0.30 * rankAt(cell) + 0.16 * tooth(cell / 3);
+    float light = mix(tone, smoothstep(0.0, 1.0, tone), 0.36);
+    float opening = smoothstep(pits - 0.16, pits + 0.16, light);
+    float grain = 4.0 * light * (1.0 - light);
+    return ramp(mix(light, opening, 0.95 * character * grain) + (pits - 0.5) * 0.16 * character);
+}
+
+vec3 woodcut(float tone, vec2 uv, ivec2 cell) {
+    vec2 d = 1.8 * block / size;
+    vec2 slope = vec2(
+        toneOf(texture(source, uv + vec2(d.x, 0)).rgb) - toneOf(texture(source, uv - vec2(d.x, 0)).rgb),
+        toneOf(texture(source, uv + vec2(0, d.y)).rgb) - toneOf(texture(source, uv - vec2(0, d.y)).rgb));
+    // Blend fixed gouge fields instead of rotating a global phase with a noisy normal.
+    vec2 p = vec2(cell);
+    float warp = sin(p.x * 0.043 + p.y * 0.025) + 0.6 * sin(p.y * 0.081 - p.x * 0.012);
+    vec2 cuts = abs(fract((vec2(p.y + 0.23 * p.x, p.x - 0.37 * p.y) + warp * 2.1) / vec2(6.8, 5.3)) * 2.0 - 1.0);
+    float direction = smoothstep(-0.06, 0.13, abs(slope.x) - abs(slope.y) + 0.05 * warp);
+    float edge = smoothstep(0.03, 0.48, length(slope));
+    // Long, broken cuts vary in width along the grain of each strip.
+    ivec2 strip = ivec2(floor(vec2(p.x / 37.0, (p.y + 0.23 * p.x + warp * 2.1) / 6.8)));
+    float burr = character * (0.16 * (tooth(cell) - 0.5) + 0.52 * (tooth(strip) - 0.5));
+    float relief = mix(tone, smoothstep(0.08, 0.92, tone), 0.68) + edge * (tone - 0.62) * 0.8;
+    vec2 marks = smoothstep(cuts - 0.09, cuts + 0.09, vec2(relief + burr * 4.0 * tone * (1.0 - tone)));
+    return ramp(mix(marks.x, marks.y, direction));
 }
 
 void main() {
@@ -65,21 +116,27 @@ void main() {
     }
     float tone = toneOf(rgb);
     vec3 ink;
-    if (technique == 0) {
+    if (technique == ${technique.vermilion}) {
         ink = printInks(rgb, tone, cell, uv);
+    } else if (technique == ${technique.risograph}) {
+        ink = risograph(rgb, tone, uv, cell);
+    } else if (technique == ${technique.mezzotint}) {
+        ink = mezzotint(tone, cell);
+    } else if (technique == ${technique.woodcut}) {
+        ink = woodcut(tone, uv, cell);
     } else {
         float rank = rankAt(cell);
-        if (technique == 1) {
+        if (technique == ${technique.silver}) {
             float density = mix(tone, smoothstep(0.0, 1.0, tone), 0.38);
             float grain = (rank - 0.5) * (0.044 + 0.17 * sqrt(max(0.0, tone * (1.0 - tone))));
             ink = ramp(density + grain);
-        } else if (technique == 2) {
+        } else if (technique == ${technique.blueprint}) {
             // A contact negative leaves a pale silhouette on a Prussian ground.
             float exposure = 1.0 - clamp(tone + (rgb.b - rgb.r) * 0.18, 0.0, 1.0);
-            float edge = max(abs(dFdx(exposure)), abs(dFdy(exposure)));
+            float edge = length(vec2(dFdx(exposure), dFdy(exposure)));
             float stain = mix(exposure * exposure, exposure, 0.38);
-            ink = ramp(stain + (rank - 0.5) * 0.11 + min(edge * 1.6, 0.18));
-        } else if (technique == 3) {
+            ink = ramp(stain + (rank - 0.5) * 0.11 + 0.16 * smoothstep(0.012, 0.22, edge));
+        } else if (technique == ${technique.drypoint}) {
             // Cross the primary burin strokes only in shadow. Both screens are film-locked.
             vec2 p = gl_FragCoord.xy;
             float primary = abs(fract((p.x + p.y * 0.57) / 4.5 + tone * 0.48) * 2.0 - 1.0);
@@ -89,9 +146,11 @@ void main() {
             float lines = max(1.0 - smoothstep(-0.11, 0.11, primary - shade * 0.92 + burr),
                 1.0 - smoothstep(-0.09, 0.09, cross - max(0.0, shade - 0.5) * 1.8 + burr));
             ink = ramp((1.0 - lines) * (0.58 + 0.42 * tone));
-        } else {
+        } else if (technique == ${technique.lcd}) {
             int index = int(floor(tone * float(count - 1) + 1.0 - rank));
             ink = colors[index];
+        } else {
+            ink = ramp(tone);
         }
     }
     color = vec4(ink, 1.0);
@@ -257,7 +316,7 @@ export class Renderer {
         this.gl = gl;
         this.canvas = canvas;
         this.maxSize = Math.min(gl.getParameter(gl.MAX_TEXTURE_SIZE), gl.getParameter(gl.MAX_RENDERBUFFER_SIZE));
-        this.effect = program(gl, effect, ['source', 'matrix', 'size', 'colors[0]', 'count', 'patternSize', 'technique', 'block', 'contrast', 'threshold']);
+        this.effect = program(gl, effect, ['source', 'matrix', 'size', 'colors[0]', 'count', 'patternSize', 'technique', 'block', 'contrast', 'threshold', 'character']);
         gl.useProgram(this.effect.handle);
         gl.uniform1i(this.effect.uniforms.source, 0);
         gl.uniform1i(this.effect.uniforms.matrix, 1);
@@ -354,6 +413,10 @@ export class Renderer {
         if (threshold !== state.threshold) {
             gl.uniform1f(u.threshold, threshold);
             state.threshold = threshold;
+        }
+        if (settings.character != null && settings.character !== state.character) {
+            gl.uniform1f(u.character, settings.character / 100);
+            state.character = settings.character;
         }
         // The palette can be edited in place while a movie is playing.
         if (!this.palette || colors.length !== this.palette.length || colors.some((color, i) => color !== this.palette[i])) {
