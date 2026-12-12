@@ -35,6 +35,12 @@ vec3 ramp(float tone) {
     return mix(colors[lower], colors[min(lower + 1, count - 1)], fract(index));
 }
 
+// Clip the feather interval, not coverage. An empty plate must leave
+// untouched paper even when a screen threshold lies close to zero.
+float coverageAt(float rank, float feather, float coverage) {
+    return smoothstep(max(0.0, rank - feather), min(1.0, rank + feather), coverage);
+}
+
 vec3 printInks(vec3 rgb, float tone, ivec2 cell, vec2 uv) {
     // The warm plate is sampled a fraction of a screen out of register.
     vec3 shifted = texture(source, uv + vec2(0.8, -0.55) * block / size).rgb;
@@ -43,8 +49,8 @@ vec3 printInks(vec3 rgb, float tone, ivec2 cell, vec2 uv) {
     float warmTone = toneOf(shifted);
     float warmInk = clamp(0.98 * (1.0 - warmTone) + warmth * (1.05 - 0.55 * warmTone) - 0.13, 0.0, 1.0);
     // Feather only the transition around each threshold to retain small features.
-    float blue = smoothstep(-0.075, 0.075, coolInk - rankAt(cell));
-    float red = smoothstep(-0.075, 0.075, warmInk - rankAt(ivec2(cell.x + cell.y + 3, cell.y - cell.x)));
+    float blue = coverageAt(rankAt(cell), 0.075, coolInk);
+    float red = coverageAt(rankAt(ivec2(cell.x + cell.y + 3, cell.y - cell.x)), 0.075, warmInk);
     vec3 paper = colors[count - 1];
     vec3 cool = count == 4 ? colors[1] : colors[0];
     vec3 warm = count > 2 ? colors[count - 2] : mix(paper, cool, 0.52);
@@ -64,13 +70,12 @@ vec3 risograph(vec3 rgb, float tone, vec2 uv, ivec2 cell) {
     float cyan = 1.10 * (1.0 - tone) + (rgb.g - rgb.r) * 1.25;
     float rose = 0.88 * (1.0 - toneOf(offset)) + (offset.r - offset.g) * 1.32;
     float fibers = tooth(cell) - 0.5;
-    float a = smoothstep(-0.19, 0.19, cyan - rankAt(cell) + fibers * 0.27);
-    float b = smoothstep(-0.19, 0.19, rose - rankAt(ivec2(-cell.y, cell.x) + 7) - fibers * 0.23);
+    float a = coverageAt(rankAt(cell) - fibers * 0.27, 0.19, cyan);
+    float b = coverageAt(rankAt(ivec2(-cell.y, cell.x) + 7) + fibers * 0.23, 0.19, rose);
     vec3 paper = colors[count - 1];
     vec3 first = count == 4 ? colors[1] : mix(paper, colors[0], 0.81);
     vec3 second = count >= 3 ? colors[count - 2] : mix(paper, colors[0], 0.54);
-    vec3 overlap = count == 3 ? min(first, second) * 0.69 : colors[0];
-    return mix(mix(paper, first, a), mix(second, overlap, a), b);
+    return mix(mix(paper, first, a), mix(second, colors[0], a), b);
 }
 
 vec3 mezzotint(float tone, ivec2 cell) {

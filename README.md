@@ -13,7 +13,7 @@ Choose an ink, shape the grain, and watch the image move.
 
 <p>
   <img src="https://img.shields.io/badge/processing-local-eb7655?style=flat-square" alt="Local processing">
-  <img src="https://img.shields.io/badge/prints-5-d8c49e?style=flat-square" alt="Five print styles">
+  <img src="https://img.shields.io/badge/prints-8-d8c49e?style=flat-square" alt="Eight print styles">
   <img src="https://img.shields.io/badge/input-video%20%C2%B7%20image%20%C2%B7%20camera-798b82?style=flat-square" alt="Video, image and camera input">
   <a href="https://github.com/seiya058904/Stipple/actions/workflows/pages.yml"><img src="https://github.com/seiya058904/Stipple/actions/workflows/pages.yml/badge.svg" alt="Build and deploy"></a>
   <a href="license.txt"><img src="https://img.shields.io/badge/license-MIT-aaa49a?style=flat-square" alt="MIT license"></a>
@@ -28,11 +28,11 @@ Choose an ink, shape the grain, and watch the image move.
   &nbsp;·&nbsp; <a href="#run-locally">Run locally</a>
 </p>
 
-<p><sub>FIVE PRINTS &nbsp;·&nbsp; CUSTOM INKS &nbsp;·&nbsp; VIDEO + CAMERA + IMAGE &nbsp;·&nbsp; LOCAL PROCESSING</sub></p>
+<p><sub>EIGHT PRINTS &nbsp;·&nbsp; CUSTOM INKS &nbsp;·&nbsp; VIDEO + CAMERA + IMAGE &nbsp;·&nbsp; LOCAL PROCESSING</sub></p>
 
-<a href="https://seiya058904.github.io/Stipple/"><img src="stipple/proofs.webp" width="720" alt="Five print treatments of the same architectural sample frame"></a>
+<img src="docs/studio.webp" width="960" alt="Stipple playing the architectural sample in Risograph, with eight proofs and a plate offset control">
 
-<p><sub>Print library proofs rendered from Stipple's bundled sample.</sub></p>
+<p><sub>Risograph on the bundled sample · <a href="docs/print-motion.mp4">Watch three processes side by side</a></sub></p>
 
 </div>
 
@@ -46,7 +46,7 @@ Choose an ink, shape the grain, and watch the image move.
 
 <table>
 <tr>
-<td width="50%" valign="top"><h3>🎞️ A print for every mood</h3><p>Move from a two-ink overprint to a silver photograph, a blueprint, an etched line, or a pocket-sized LCD.</p></td>
+<td width="50%" valign="top"><h3>🎞️ A print for every mood</h3><p>Try the offset drums of Risograph, the warm shadows of Mezzotint or the sweeping cuts of Woodcut alongside the original five prints.</p></td>
 <td width="50%" valign="top"><h3>🎨 Make the ink yours</h3><p>Adjust grain, frame rate, contrast and threshold. Edit two to four colors or sample a palette from the current frame.</p></td>
 </tr>
 <tr>
@@ -55,15 +55,15 @@ Choose an ink, shape the grain, and watch the image move.
 </tr>
 </table>
 
-## 🖼️ One image, five interpretations
+## 🖼️ One image, eight interpretations
 
 <p align="center"><img src="stipple/sample-frame.webp" width="720" alt="The architectural source frame used for Stipple's sample"></p>
-<p align="center"><sub>The bundled architectural sample before processing. The print proofs above are derived from this same source.</sub></p>
+<p align="center"><sub>The architectural sample before printing. <a href="stipple/proofs.webp">See all eight proofs</a>.</sub></p>
 
-The library starts with a distinct visual process for each print. The controls are shared, so you can compare treatments without learning a different interface each time. Change the palette for a new direction, or keep the original inks as a starting point.
+The library starts with a distinct visual process for each print. Choose a thumbnail to see the print on your own frame. Use the arrow keys to browse and Enter to select. Change the palette for a new direction, or keep the original inks as a starting point.
 
 <a id="prints"></a>
-## 🎞️ Five ways to make a print
+## 🎞️ Eight ways to make a print
 
 | Print | Image treatment |
 | --- | --- |
@@ -72,6 +72,20 @@ The library starts with a distinct visual process for each print. The controls a
 | Blueprint | A contact negative in Prussian blue with pale lines and tinted shadows. |
 | Drypoint | Directional engraved strokes cross in the shadows and open into bare paper. |
 | Pocket LCD | Four olive tones on an ordered pixel grid, with a stepped 12 fps cadence. |
+| Risograph | Teal and rose inks separate by color and overlap in a deep violet. **Plate offset** shifts the second drum. |
+| Mezzotint | Warm light emerges from a dark ground. **Grain depth** changes the texture most strongly in the midtones. |
+| Woodcut | Gouges follow contours and break around strong edges. **Roughness** varies the width and finish of each cut. |
+
+[Watch the four-second motion study](docs/print-motion.mp4) · Risograph, Mezzotint and Woodcut from left to right. Each panel is a center crop of a real video export.
+
+<details>
+<summary>Compare the five original prints before and after refinement</summary>
+
+Left shows the previous defaults at 38d5f35. Right shows the same detail with the new defaults. From top to bottom, Vermilion softens dot edges, Silver Gelatin retains more highlights, Blueprint picks out contours, Drypoint uses finer strokes and Pocket LCD centers the tonal range.
+
+![Five matched architectural crops before and after refinement](docs/print-comparison.webp)
+
+</details>
 
 ### ✦ Tune the image
 
@@ -82,7 +96,7 @@ The library starts with a distinct visual process for each print. The controls a
 | **Contrast** | The separation between light and dark | 0.50–1.80 |
 | **Threshold** | Where the print shifts between tones | 0.20–0.80 |
 
-The defaults are part of each print. **Reset** returns the selected print to its starting values; edits are kept for the current session.
+Risograph, Mezzotint and Woodcut each add one control from 0 to 100%. The palette summary runs from dark ink to light paper, even if you edit the colors in a different order. **Reset** restores the selected print. Other edits stay available for the session.
 
 <a id="workflow"></a>
 ## ✨ From screen to print
@@ -152,6 +166,8 @@ npm start
 ```
 
 Open [127.0.0.1:43817](http://127.0.0.1:43817/). Run `npm test` for the automated tests. To serve a production build on a static host, run `npm run build` and serve `dist/`. Camera and microphone access require HTTPS or a loopback address.
+
+See the [studio validation notes](docs/living-print.md) for reproducible proofs, browser checks and GPU measurements.
 
 The [Pages workflow](.github/workflows/pages.yml) installs locked dependencies, runs the tests, builds the app, and deploys `dist/` from `main`.
 

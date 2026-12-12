@@ -303,8 +303,7 @@ dialog::backdrop { background: #080807ba; }
     body { height: 100dvh; }
     .workspace { min-height: 0; }
     .inspector { display: grid; min-height: 0; }
-    .inspector-scroll { overflow-y: auto; }
-    .inspector-scroll { scrollbar-gutter: stable; }
+    .inspector-scroll { overflow-y: auto; scrollbar-gutter: stable; }
 }
 @media (min-width: 420px) and (max-width: 790px) and (max-height: 540px) and (orientation: landscape) {
     .colors { grid-template-columns: 1fr; }

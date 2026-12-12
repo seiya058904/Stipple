@@ -1,5 +1,5 @@
 import { Renderer } from '../stipple/renderer.js';
-import { presets } from '../stipple/presets.js';
+import { presets, rgb, technique } from '../stipple/presets.js';
 
 // Readbacks are confined to this offline diagnostic. Compare the actual grid
 // to the full-resolution output, including the last partial row and column.
@@ -44,6 +44,45 @@ export function verifyPrints() {
                 }
             }
         }
+        const paper = new ImageData(64, 64);
+        paper.data.fill(255);
+        r.resize(64, 64);
+        r.upload(paper);
+        for (const process of [technique.vermilion, technique.risograph]) {
+            const preset = presets.find(p => p.process === process);
+            for (const count of [2, 3, 4]) {
+                const colors = preset.colors.slice(-count).reverse();
+                const expected = [...rgb(colors[0]), 255];
+                r.process({ ...preset, colors });
+                r.present();
+                if (read(64, 64).some((v, i) => v !== expected[i % 4])) throw new Error('Ink on blank paper');
+                checks++;
+            }
+        }
+        // Sweep a bar across a midtone. Compare only an untouched strip,
+        // with room for shifted ink plates and local stencil samples.
+        const motion = new ImageData(192, 108);
+        r.resize(motion.width, motion.height);
+        for (const preset of presets) {
+            let previous;
+            for (let frame = 0; frame < 12; frame++) {
+                for (let i = 0; i < motion.width * motion.height; i++) {
+                    const x = i % motion.width;
+                    const value = Math.abs(x - frame * 11) < 10 ? 230 : 123;
+                    motion.data.fill(value, i * 4, i * 4 + 3);
+                    motion.data[i * 4 + 3] = 255;
+                }
+                r.upload(motion);
+                r.process(preset);
+                r.present();
+                const strip = new Uint8Array(36 * motion.height * 4);
+                gl.readPixels(156, 0, 36, motion.height, gl.RGBA, gl.UNSIGNED_BYTE, strip);
+                if (previous && strip.some((v, i) => v !== previous[i])) throw new Error(preset.name + ' drifted');
+                previous = strip;
+            }
+            checks++;
+        }
+        if (gl.getError() || gl.isContextLost()) throw new Error('Invalid test context');
         return checks;
     } finally {
         r.dispose();
