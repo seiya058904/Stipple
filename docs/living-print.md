@@ -23,3 +23,9 @@ ffmpeg -i stipple/demo.mp4 -f lavfi -i sine=frequency=660:sample_rate=48000 -t 5
 原五版依次软化临界网点、收窄银盐对比避免截白、按梯度长度抑制蓝晒底噪、将干刻默认改为 1 px 保留小幅五官、LCD 调整中点减少亮区并级。保留 1–2 px 双线性中心和更大粒度四点近似，非任意面积精确积分。
 
 同一服务器控制台运行 `await (await import('/scripts/print-check.js')).verifyPrints()`，Chrome 384 组复绘与原尺寸网格逐字节核对通过。印样再生成用 `const a=document.createElement('a'); a.href=await (await import('/scripts/print-proofs.js')).proofs(); a.download='proofs.webp'; a.click()`，将下载文件置于 stipple/。固定 ID 对应 320×180 一行，不按数组长度切片。
+
+## 3. Studio experience
+
+引擎 64f4353。四列接触印样取代横向滑带，窄屏自适应，方向键和 Home/End 移焦，Enter 选取。移走画面上的开场遮罩，标题跟随工艺。调色摘要按明度排序，编辑器保持原位置。孔版套印、美柔汀颗粒和木刻粗糙度分别用一个 0–100% 控件，沿用每版会话状态和导出快照。不持久化个人媒体或配方。
+
+Chrome 比较、键盘换版、专属滑块保持与重置、模拟触屏调色。15 个视口从 320×568 到 3840×2160，含 480×320 和 844×390。修复横屏工具区挤出和桌面多余滚动，复测页面宽高溢出为零，工具区内部可滚动。DPR 3 为模拟手机。

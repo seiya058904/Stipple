@@ -45,7 +45,7 @@
     <main class="workspace">
         <section class="monitor" aria-labelledby="preview-heading">
             <div class="monitor-title">
-                <h2 id="preview-heading">Print preview</h2>
+                <div class="print-caption" aria-live="polite"><h2 id="preview-heading">Vermilion</h2><span id="print-description"></span></div>
                 <label class="compare-switch" title="Compare original and print (C)">Compare<input id="compare" type="checkbox" role="switch" disabled><span aria-hidden="true"></span></label>
             </div>
             <div class="stage" id="stage">
@@ -58,16 +58,16 @@
                         <div class="split-line" aria-hidden="true"><span><svg><use href="#split-icon"/></svg></span></div>
                         <input id="split" type="range" min="0" max="100" step="0.1" value="50" aria-label="Original and Stipple split position">
                     </div>
-                    <div class="empty" id="empty">
-                        <p id="empty-caption">Drop a video or image</p>
-                        <div class="empty-actions"><button id="empty-open" class="button primary">Open file</button><button id="demo" class="button">Try sample</button></div>
-                    </div>
                 </div>
                 <p id="opening-status" class="opening-status" role="status"></p>
                 <div class="drag-cover" aria-hidden="true">Drop to open</div>
                 <p id="notice" class="notice" role="status"></p>
             </div>
             <div class="monitor-footer">
+                <div class="empty" id="empty">
+                    <p id="empty-caption">Drop a video or image</p>
+                    <div class="empty-actions"><button id="empty-open" class="button primary">Open file</button><button id="demo" class="button">Try sample</button></div>
+                </div>
                 <p class="entry-privacy"><span class="status-dot"></span>Processed on this device</p>
                 <div id="transport" class="transport" hidden>
                     <button id="play" title="Play / pause (Space)" class="button ghost icon-button" aria-label="Play"><svg aria-hidden="true"><use href="#play-icon"/></svg></button>
@@ -92,10 +92,6 @@
             <div class="inspector-scroll">
                 <section id="library-panel" aria-labelledby="presets-heading">
                     <div class="section-title"><h2 id="presets-heading">Print library</h2>
-                        <div class="film-arrows" role="group" aria-label="Browse prints">
-                            <button id="prev-prints" class="button ghost icon-button" aria-label="Scroll prints left"><svg aria-hidden="true"><use href="#down"/></svg></button>
-                            <button id="next-prints" class="button ghost icon-button" aria-label="Scroll prints right"><svg aria-hidden="true"><use href="#down"/></svg></button>
-                        </div>
                     </div>
                     <div id="presets" class="preset-list" role="group" aria-label="Print library"></div>
                 </section>
@@ -105,6 +101,7 @@
                     <details id="palette" class="palette">
                         <summary><svg aria-hidden="true"><use href="#down"/></svg><span>Palette</span><span id="palette-swatches" class="swatches" aria-hidden="true"></span></summary>
                         <div class="drawer">
+                            <p class="ink-guide">The darkest color sets the ink, the lightest sets the paper.</p>
                             <div id="colors" class="colors"></div>
                             <div class="palette-actions"><button id="add-color" class="button"><svg aria-hidden="true"><use href="#plus"/></svg>Add color</button><button id="extract" class="button" disabled>Sample frame</button></div>
                         </div>

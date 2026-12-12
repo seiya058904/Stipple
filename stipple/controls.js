@@ -1,4 +1,4 @@
-import { controls, drawPresetTile, presets } from './presets.js';
+import { controls, drawPresetTile, presets, sortedColors } from './presets.js';
 
 export const icon = name => `<svg aria-hidden="true"><use href="#${name}"/></svg>`;
 export const get = id => document.getElementById(id);
@@ -74,7 +74,8 @@ export function setupControls(onChange) {
     const presetButtons = presets.map((preset, i) => {
         const button = document.createElement('button');
         button.className = 'preset';
-        button.innerHTML = `<canvas width="256" height="208" aria-hidden="true"></canvas><span><strong>${preset.name}</strong><small>${preset.label}</small></span>`;
+        button.innerHTML = `<canvas width="240" height="180" aria-hidden="true"></canvas><strong>${preset.name}</strong>`;
+        button.title = preset.label;
         drawPresetTile(button.firstElementChild, preset);
         button.onclick = () => select(i);
         get('presets').append(button);
@@ -91,7 +92,7 @@ export function setupControls(onChange) {
         setupSettingDrag(input.parentElement, input);
         const value = row.querySelector('output');
         value.setAttribute('aria-live', 'off');
-        const slider = { ...control, input, value };
+        const slider = { ...control, input, value, row };
         input.oninput = () => {
             const previous = settings[key];
             const next = Number(input.value);
@@ -111,7 +112,7 @@ export function setupControls(onChange) {
         swatchList.append(chip);
         return chip;
     });
-    const colorEntries = swatches.map((chip, i) => {
+    const colorEntries = swatches.map((_, i) => {
         const item = document.createElement('div');
         item.className = 'color-entry';
         item.innerHTML = `<input type="color" aria-label="Palette color ${i + 1}"><code></code><button class="button ghost icon-button" aria-label="Remove color ${i + 1}">${icon('close')}</button>`;
@@ -119,7 +120,7 @@ export function setupControls(onChange) {
         const change = () => {
             if (locked || i >= settings.colors.length || input.value === settings.colors[i]) return;
             settings.colors[i] = hex.textContent = input.value;
-            chip.style.backgroundColor = input.value;
+            showSwatches();
             paletteChanged();
         };
         input.oninput = input.onchange = change;
@@ -156,22 +157,35 @@ export function setupControls(onChange) {
         addColor.disabled = locked || settings.colors.length >= colorEntries.length;
     }
 
+    function showSwatches() {
+        sortedColors(settings.colors).forEach((color, i) => {
+            swatches[i].style.backgroundColor = 'rgb(' + color.join(',') + ')';
+        });
+    }
+
     function showPalette() {
+        showSwatches();
         colorEntries.forEach(({ item, input, hex }, i) => {
             const color = settings.colors[i];
             item.hidden = swatches[i].hidden = !color;
             if (!color) return;
             if (input.value !== color) input.value = color;
             hex.textContent = color;
-            swatches[i].style.backgroundColor = color;
         });
         updatePaletteAvailability();
     }
 
     function showPreset() {
         get('active-preset').textContent = settings.name;
+        get('preview-heading').textContent = settings.name;
+        get('print-description').textContent = settings.label;
         presetButtons.forEach((button, index) => button.setAttribute('aria-pressed', index === presetIndex));
         for (const slider of sliders) {
+            if (slider.key === 'character') {
+                slider.row.hidden = !settings.adjustment;
+                if (slider.row.hidden) continue;
+                slider.row.querySelector('label').textContent = settings.adjustment;
+            }
             slider.input.value = settings[slider.key];
             showValue(slider);
         }
@@ -232,52 +246,22 @@ export function setupControls(onChange) {
 
 function setupLibrary(presetButtons) {
     const library = get('presets');
-    const back = get('prev-prints');
-    const forward = get('next-prints');
-    let browseTarget = null;
-    function updateArrows() {
-        if (browseTarget !== null && Math.abs(library.scrollLeft - browseTarget) <= 1) browseTarget = null;
-        back.disabled = library.scrollLeft <= 1;
-        forward.disabled = library.scrollLeft + library.clientWidth >= library.scrollWidth - 1;
-    }
-    function browse(direction) {
-        const start = browseTarget ?? library.scrollLeft;
-        const left = presetButtons[0].offsetLeft;
-        const end = library.scrollWidth - library.clientWidth;
-        const stops = presetButtons.map(button => Math.min(end, button.offsetLeft - left));
-        const target = direction > 0 ? stops.find(stop => stop > start + 1) : stops.findLast(stop => stop < start - 1);
-        if (target == null) return;
-        browseTarget = target;
-        library.scrollTo({ left: target, behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'instant' : 'smooth' });
-    }
-    back.onclick = () => browse(-1);
-    forward.onclick = () => browse(1);
-    library.addEventListener('scroll', updateArrows, { passive: true });
-    for (const event of ['pointerdown', 'wheel']) {
-        library.addEventListener(event, () => { browseTarget = null; }, { passive: true });
-    }
-    new ResizeObserver(() => { browseTarget = null; updateArrows(); }).observe(library);
-
     library.addEventListener('keydown', event => {
         const index = presetButtons.indexOf(event.target);
-        const key = event.key;
-        if (index < 0 || !['ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown', 'Home', 'End'].includes(key)) return;
-        const start = presetButtons[0].offsetLeft;
-        const rows = presetButtons.filter(button => button.offsetLeft === start).length;
-        if (rows === 1 && (key === 'ArrowUp' || key === 'ArrowDown')) return;
-        event.preventDefault();
-        browseTarget = null;
+        if (index < 0) return;
+        const columns = getComputedStyle(library).gridTemplateColumns.split(' ').length;
         const last = presetButtons.length - 1;
-        const row = index % rows;
         const targets = {
             Home: 0,
             End: last,
-            ArrowLeft: index >= rows ? index - rows : index,
-            ArrowRight: Math.min(last, index + rows),
-            ArrowUp: row > 0 ? index - 1 : index,
-            ArrowDown: row < rows - 1 ? Math.min(last, index + 1) : index,
+            ArrowLeft: Math.max(0, index - 1),
+            ArrowRight: Math.min(last, index + 1),
+            ArrowUp: index >= columns ? index - columns : index,
+            ArrowDown: index + columns <= last ? index + columns : index,
         };
-        const button = presetButtons[targets[key]];
+        if (!Object.hasOwn(targets, event.key)) return;
+        event.preventDefault();
+        const button = presetButtons[targets[event.key]];
         button.focus({ preventScroll: true });
         button.scrollIntoView({ block: 'nearest', inline: 'nearest', behavior: 'instant' });
     });

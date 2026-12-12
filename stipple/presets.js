@@ -15,16 +15,17 @@ export const technique = Object.freeze({
 
 export const presets = [
     { name: 'Vermilion', label: 'Two-ink overprint', process: technique.vermilion, pattern: 1, colors: ['#242033', '#384e85', '#eb5739', '#f5e8c9'], pixel: 2, fps: 18, contrast: 1.10, threshold: 0.47 },
-    { name: 'Silver Gelatin', label: 'Silver grain', process: technique.silver, pattern: 2, colors: ['#171819', '#656465', '#b4b2ab', '#f7f4ec'], pixel: 2, fps: 24, contrast: 1.04, threshold: 0.49 },
+    { name: 'Silver Gelatin', label: 'Fine silver grain', process: technique.silver, pattern: 2, colors: ['#171819', '#656465', '#b4b2ab', '#f7f4ec'], pixel: 2, fps: 24, contrast: 1.04, threshold: 0.49 },
     { name: 'Blueprint', label: 'Contact negative', process: technique.blueprint, pattern: 2, colors: ['#0f264c', '#255992', '#629baa', '#e2ecda'], pixel: 2, fps: 20, contrast: 1.12, threshold: 0.48 },
-    { name: 'Drypoint', label: 'Etched line', process: technique.drypoint, pattern: 2, colors: ['#312d27', '#efe3c7'], pixel: 1, fps: 16, contrast: 1.12, threshold: 0.48 },
-    { name: 'Pocket LCD', label: 'Four-tone matrix', process: technique.lcd, pattern: 0, colors: ['#263426', '#526647', '#93a57a', '#d2d8ab'], pixel: 4, fps: 12, contrast: 1.03, threshold: 0.50 },
-    { name: 'Risograph', label: 'Teal & rose', process: technique.risograph, character: 50, adjustment: 'Plate offset', pattern: 2, colors: ['#23203f', '#007779', '#ff4773', '#fff1ce'], pixel: 2, fps: 20, contrast: 1.08, threshold: 0.49 },
+    { name: 'Drypoint', label: 'Crossed etching', process: technique.drypoint, pattern: 2, colors: ['#312d27', '#efe3c7'], pixel: 1, fps: 16, contrast: 1.12, threshold: 0.48 },
+    { name: 'Pocket LCD', label: 'Ordered pixels', process: technique.lcd, pattern: 0, colors: ['#263426', '#526647', '#93a57a', '#d2d8ab'], pixel: 4, fps: 12, contrast: 1.03, threshold: 0.50 },
+    { name: 'Risograph', label: 'Offset ink drums', process: technique.risograph, character: 50, adjustment: 'Plate offset', pattern: 2, colors: ['#23203f', '#007779', '#ff4773', '#fff1ce'], pixel: 2, fps: 20, contrast: 1.08, threshold: 0.49 },
     { name: 'Mezzotint', label: 'Burnished grain', process: technique.mezzotint, character: 60, adjustment: 'Grain depth', pattern: 2, colors: ['#170f19', '#734441', '#d59767', '#fff0ca'], pixel: 1, fps: 24, contrast: 1.04, threshold: 0.48 },
     { name: 'Woodcut', label: 'Carved relief', process: technique.woodcut, character: 68, adjustment: 'Roughness', pattern: 2, colors: ['#102b29', '#e8d79d'], pixel: 2, fps: 16, contrast: 1.16, threshold: 0.50 },
 ];
 
 export const controls = [
+    { key: 'character', label: 'Texture', min: 0, max: 100, step: 1, format: n => n + '%' },
     { key: 'pixel', label: 'Grain size', min: 1, max: 16, step: 1, format: n => `${n} px` },
     { key: 'fps', label: 'Frame rate', min: 6, max: 30, step: 1, format: n => `${n} fps` },
     { key: 'contrast', label: 'Contrast', min: 0.5, max: 1.8, step: 0.01, format: n => n.toFixed(2) },
