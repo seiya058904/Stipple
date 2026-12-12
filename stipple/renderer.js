@@ -88,24 +88,30 @@ vec3 mezzotint(float tone, ivec2 cell) {
 }
 
 vec3 woodcut(float tone, vec2 uv, ivec2 cell) {
-    vec2 d = 1.8 * block / size;
-    vec2 slope = vec2(
-        toneOf(texture(source, uv + vec2(d.x, 0)).rgb) - toneOf(texture(source, uv - vec2(d.x, 0)).rgb),
-        toneOf(texture(source, uv + vec2(0, d.y)).rgb) - toneOf(texture(source, uv - vec2(0, d.y)).rgb));
-    // Blend fixed gouge fields instead of rotating a global phase with a noisy normal.
+    // Key block: strong contours are cut away on the darker side of each edge.
+    vec2 d = 1.5 * block / size;
+    float east = toneOf(texture(source, uv + vec2(d.x, 0)).rgb);
+    float west = toneOf(texture(source, uv - vec2(d.x, 0)).rgb);
+    float south = toneOf(texture(source, uv + vec2(0, d.y)).rgb);
+    float north = toneOf(texture(source, uv - vec2(0, d.y)).rgb);
+    float edge = smoothstep(0.10, 0.42, length(vec2(east - west, south - north)));
+    float around = 0.25 * (east + west + south + north);
+    float darker = smoothstep(0.0, 0.07, around - tone);
+    // One wavering gouge field carries the tone; its white cuts widen into the lights.
     vec2 p = vec2(cell);
     float warp = sin(p.x * 0.043 + p.y * 0.025) + 0.6 * sin(p.y * 0.081 - p.x * 0.012);
-    vec2 cuts = abs(fract((vec2(p.y + 0.23 * p.x, p.x - 0.37 * p.y) + warp * 2.1) / vec2(6.8, 5.3)) * 2.0 - 1.0);
-    float direction = smoothstep(-0.06, 0.13, abs(slope.x) - abs(slope.y) + 0.05 * warp);
-    float edge = smoothstep(0.03, 0.48, length(slope));
-    // Long, broken cuts vary in width along the grain of each strip.
-    ivec2 strip = ivec2(floor(vec2(p.x / 37.0, (p.y + 0.23 * p.x + warp * 2.1) / 6.8)));
-    float burr = character * (0.16 * (tooth(cell) - 0.5) + 0.52 * (tooth(strip) - 0.5));
-    float relief = mix(tone, smoothstep(0.08, 0.92, tone), 0.68) + edge * (tone - 0.62) * 0.8;
-    vec2 marks = smoothstep(cuts - 0.09, cuts + 0.09, vec2(relief + burr * 4.0 * tone * (1.0 - tone)));
-    return ramp(mix(marks.x, marks.y, direction));
+    float run = (p.y + 0.55 * p.x + warp * 1.9) / 5.6;
+    float cut = abs(fract(run) * 2.0 - 1.0);
+    // Broken cuts: each strip drifts in width along its length, like a slipping tool.
+    ivec2 strip = ivec2(floor(p.x / 29.0), floor(run));
+    float burr = character * (0.14 * (tooth(cell) - 0.5) + 0.46 * (tooth(strip) - 0.5));
+    // Sharpen the block so thin bright members survive a dark ground.
+    float sharp = clamp(tone + 1.1 * (tone - around), 0.0, 1.0);
+    float relief = mix(sharp, smoothstep(0.10, 0.88, sharp), 0.74);
+    float lit = relief + burr * 4.0 * relief * (1.0 - relief);
+    float paper = smoothstep(cut - 0.10, cut + 0.10, lit);
+    return ramp(paper * (1.0 - 0.94 * edge * darker));
 }
-
 void main() {
     ivec2 cell = ivec2(gl_FragCoord.xy);
     vec2 start = vec2(cell) * block;
@@ -137,11 +143,12 @@ void main() {
             float grain = (rank - 0.5) * (0.044 + 0.17 * sqrt(max(0.0, tone * (1.0 - tone))));
             ink = ramp(density + grain);
         } else if (technique == ${technique.blueprint}) {
-            // A contact negative leaves a pale silhouette on a Prussian ground.
-            float exposure = 1.0 - clamp(tone + (rgb.b - rgb.r) * 0.18, 0.0, 1.0);
-            float edge = length(vec2(dFdx(exposure), dFdy(exposure)));
-            float stain = mix(exposure * exposure, exposure, 0.38);
-            ink = ramp(stain + (rank - 0.5) * 0.11 + 0.16 * smoothstep(0.012, 0.22, edge));
+            // A cyanotype prints shadows as deep Prussian and clears highlights to paper.
+            // Detail edges flare pale, like the reserved line of a drawn plan.
+            float light = clamp(tone + (rgb.r - rgb.b) * 0.10, 0.0, 1.0);
+            float edge = length(vec2(dFdx(light), dFdy(light)));
+            float print = mix(light, smoothstep(0.0, 1.0, light), 0.42);
+            ink = ramp(print + (rank - 0.5) * 0.10 + 0.14 * smoothstep(0.05, 0.30, edge));
         } else if (technique == ${technique.drypoint}) {
             // Cross the primary burin strokes only in shadow. Both screens are film-locked.
             vec2 p = gl_FragCoord.xy;
@@ -151,6 +158,7 @@ void main() {
             float burr = (rank - 0.5) * 0.13;
             float lines = max(1.0 - smoothstep(-0.11, 0.11, primary - shade * 0.92 + burr),
                 1.0 - smoothstep(-0.09, 0.09, cross - max(0.0, shade - 0.5) * 1.8 + burr));
+            lines *= smoothstep(0.02, 0.14, shade);
             ink = ramp((1.0 - lines) * (0.58 + 0.42 * tone));
         } else if (technique == ${technique.lcd}) {
             int index = int(floor(tone * float(count - 1) + 1.0 - rank));
