@@ -69,12 +69,12 @@ The library starts with a distinct visual process for each print. Choose a thumb
 | --- | --- |
 | Vermilion | Indigo and vermilion screens overlap on warm paper. Warm and cool areas drive separate ink plates. |
 | Silver Gelatin | A soft silver tone curve and fine fixed grain preserve detail in faces and midtones. |
-| Blueprint | A contact negative in Prussian blue with pale lines and tinted shadows. |
+| Blueprint | A cyanotype print in Prussian blue with pale reserved edges and crisp highlights. |
 | Drypoint | Directional engraved strokes cross in the shadows and open into bare paper. |
 | Pocket LCD | Four olive tones on an ordered pixel grid, with a stepped 12 fps cadence. |
 | Risograph | Teal and rose inks separate by color and overlap in a deep violet. **Plate offset** shifts the second drum. |
 | Mezzotint | Warm light emerges from a dark ground. **Grain depth** changes the texture most strongly in the midtones. |
-| Woodcut | Gouges follow contours and break around strong edges. **Roughness** varies the width and finish of each cut. |
+| Woodcut | Wavering parallel gouges carve out light while key-block cuts hold strong contours. **Roughness** varies the width and break of each cut. |
 
 [Watch the four-second motion study](docs/print-motion.mp4) · Risograph, Mezzotint and Woodcut from left to right. Each panel is a center crop of a real video export.
 

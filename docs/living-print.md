@@ -98,3 +98,13 @@ Chrome 用 1280×720 Y4M 模拟相机和模拟麦克风。初始默认模拟源�
 ```sh
 ffmpeg -i finished5.mp4 -i finished6.mp4 -i finished7.mp4 -filter_complex "[0:v]crop=960:1080,scale=320:360:flags=area[a];[1:v]crop=960:1080,scale=320:360:flags=area[b];[2:v]crop=960:1080,scale=320:360:flags=area[c];[a][b][c]hstack=inputs=3,fps=30" -t 4 -pix_fmt yuv420p -c:v libx264 -crf 21 -movflags +faststart docs/print-motion.mp4
 ```
+
+## 6. Final polish & release
+
+1. **视觉终审与着色器精修**：在人物（`astronaut.png`）、高反差夜景（`rocket.jpg`）、文字页（`page.png`）、纹理（`brick.png` / `grass.png` / `gravel.png`）与样片（`sample-frame.webp`）上复核全部八种工艺。
+   - **Woodcut**：改用单组波浪形平行刻痕搭配局部锐化与暗侧主版轮廓切线（`stipple/renderer.js`），消除交叉网纹与大片平涂感，保留细亮线条与高光呼吸感。
+   - **Blueprint**：由反相负片改为普鲁士蓝正调蓝晒（`light = clamp(tone + (rgb.r - rgb.b) * 0.10, 0.0, 1.0)`），保留轮廓浅色留白，消除人物暗眼与逆转伪影。
+   - **Drypoint**：在高光区引入 `smoothstep(0.02, 0.14, shade)` 门控，使纯白纸面保持干净无墨，中调与暗部保持交叉铜版刻线。
+2. **导出瓶颈定位与冷启动预热**：实测 1080p 导出（~2.3–3.1 s）中，WebGL 上传+处理+呈像合计仅 ~47 ms，真正耗时在 Mediabunny 首轮 `VideoEncoder.isConfigSupported` 冷探测（~1.67 s）及硬件编码器回写（vs 软编 0.62 s）。在 `stipple/camera-recording.js` 新增 `prepareExportEncoder`，于 `stipple/main.js` 载入视频预览时提前异步预热 High profile 探测；实测预览驻留 4 s 后点击 Export video，1080p 导出由 2.33–2.45 s 降至 1.72–1.76 s（减少 ~0.6 s）。
+3. **GPU A/B 基准与对抗性回归**（同机 D3D11 RX 7900 XT，`a3318bf` vs 本版，60 帧/轮）：`Blueprint` 0.0622 → 0.0556 ms（-10.7%），`Woodcut` 0.0782 → 0.0752 ms（-3.8%），`split` 0.0378 → 0.0102 ms（-73.1%），`Drypoint`（1 px，4K 缩至 900×506）0.2372 ms、`Mezzotint` 0.2979 ms。`print-check.js` 398 项逐字节核对通过；快速换源（PNG/奇数尺寸 `639×361` 含音频/旋转元数据竖片/4K）、导出中途取消并立即重导出、损坏 PNG 报错及清空重置全数通过且零控制台错误；`npm test` 15/15、`npm run build` 通过。
+4. **验证限制**：未在真实移动设备、Safari 浏览器或真实物理摄像头/麦克风上执行真机测试。
