@@ -1,5 +1,5 @@
 <p align="center">
-  <a href="https://seiya058904.github.io/Stipple/"><img src="docs/readme-cover.svg" width="100%" alt="Stipple — a browser darkroom. Illustrated cover with a vermilion halftone sun on warm paper."></a>
+  <a href="https://seiya058904.github.io/Stipple/"><img src="docs/readme-cover.svg" width="100%" alt="Stipple — Two moving fields of ink dots form a vermilion and black halftone sun."></a>
 </p>
 
 <div align="center">
